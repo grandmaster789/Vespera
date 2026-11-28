@@ -2,8 +2,8 @@
 #include <clean-core/common/assert.hh>
 #include <cmath>
 
-#include "platform/windows/input_keyboard_windows.h"
-#include "platform/linux/input_keyboard_linux.h"
+#include "platform/windows/input_keyboard_win32.h"
+#include "platform/linux/input_keyboard_xcb.h"
 
 static bool pretty_close(float a, float b) {
     return std::abs(a - b) < 1e-4f;

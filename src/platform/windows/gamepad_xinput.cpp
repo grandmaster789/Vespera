@@ -3,9 +3,16 @@
 #if VESPERA_PLATFORM == VESPERA_PLATFORM_WINDOWS
 
 #include "input/gamepad.h"
+#include "platform/gamepad.h"
 
-namespace vespera::input {
+namespace {
 
+}
+
+namespace vespera::platform {
+    struct Gamepad::Impl {
+
+    };
 }
 
 #endif

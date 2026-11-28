@@ -7,7 +7,7 @@
 #include "platform_windows.h"
 #include "../window.h"
 #include "input/input.h"
-#include "input_keyboard_windows.h"
+#include "input_keyboard_win32.h"
 #include "platform/platform_error.h"
 #include "typed-geometry/linalg/vec.hh"
 
