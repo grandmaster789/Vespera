@@ -21,6 +21,14 @@ namespace vespera::platform {
     };
 
     struct NativeWindow {
+        enum class e_Discriminator:
+            unsigned char
+        {
+            unknown,
+            windows,
+            linux_xcb
+        } m_Discriminator = e_Discriminator::unknown;
+
         void*         m_Hwnd          = nullptr; // Windows only HWND
         void*         m_XcbConnection = nullptr; // Linux only
         std::uint32_t m_XcbWindow     = 0;       // only used on Linux

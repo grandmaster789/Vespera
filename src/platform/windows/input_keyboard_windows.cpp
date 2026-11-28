@@ -53,10 +53,13 @@ namespace vespera::input {
 
             case 0x002A: return e_Key::left_shift;
             case 0x0036: return e_Key::right_shift;
-            case 0x001D: return e_Key::left_control;
-            case 0xE01D: return e_Key::right_control;
+            case 0x001D: return e_Key::left_ctrl;
+            case 0xE01D: return e_Key::right_ctrl;
             case 0x0038: return e_Key::left_alt;
             case 0xE038: return e_Key::right_alt;
+            case 0xE05B: return e_Key::left_super;
+            case 0xE05C: return e_Key::right_super;
+            case 0xE05D: return e_Key::menu;
 
             case 0xE048: return e_Key::up;
             case 0xE050: return e_Key::down;

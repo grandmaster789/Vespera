@@ -27,8 +27,8 @@ namespace vespera::input {
         [[nodiscard]]       ButtonState& operator[](e_MouseButton button);
         [[nodiscard]] const ButtonState& operator[](e_MouseButton button) const;
 
-        tg::pos2i m_Position;        // client pixels, origin is top-left
-        tg::vec2i m_Delta;           // summed since last end_step
+        tg::pos2i m_Position;       // client pixels, origin is top-left
+        tg::vec2i m_Delta;          // summed since last end_step
         float     m_WheelDelta = 0; // notches, summed since last end_step
 
         MouseButtonList m_ButtonStates;

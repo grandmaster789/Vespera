@@ -18,11 +18,9 @@ namespace vespera::input {
     }
 
     void GamepadState::reset() {
-        // release all buttons, clear all edges
-        for (auto& b: m_Buttons) {
+        // release all buttons
+        for (auto& b: m_Buttons)
             b.release();
-            b.clear_edges();
-        }
 
         // zero both axes
         m_LeftStick  = tg::vec2f::zero;

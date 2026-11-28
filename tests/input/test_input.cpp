@@ -131,10 +131,11 @@ void test_win32_scancode() {
     using vespera::input::e_Key;
 
     // https://learn.microsoft.com/en-us/windows/win32/inputdev/about-keyboard-input
-    CC_ASSERT_ALWAYS(key_from_win32_scancode(0x11, false) == e_Key::w,             "Win32 W");
-    CC_ASSERT_ALWAYS(key_from_win32_scancode(0x48, true)  == e_Key::up,            "Win32 up arrow extended-key (0xE048)");
-    CC_ASSERT_ALWAYS(key_from_win32_scancode(0x1D, true)  == e_Key::right_control, "Win32 right control extended-key  (0xE01D)");
-    CC_ASSERT_ALWAYS(key_from_win32_scancode(0x1D, false) == e_Key::left_control,  "Win32 left control");
+    CC_ASSERT_ALWAYS(key_from_win32_scancode(0x11, false) == e_Key::w,           "Win32 W");
+    CC_ASSERT_ALWAYS(key_from_win32_scancode(0x48, true)  == e_Key::up,          "Win32 up arrow extended-key (0xE048)");
+    CC_ASSERT_ALWAYS(key_from_win32_scancode(0x1D, true)  == e_Key::right_ctrl,  "Win32 right control extended-key  (0xE01D)");
+    CC_ASSERT_ALWAYS(key_from_win32_scancode(0x1D, false) == e_Key::left_ctrl,   "Win32 left control");
+    CC_ASSERT_ALWAYS(key_from_win32_scancode(0x5D, true)  == e_Key::menu,        "Win32 menu key");
 }
 
 #elif VESPERA_PLATFORM == VESPERA_PLATFORM_LINUX
