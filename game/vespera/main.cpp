@@ -36,21 +36,18 @@ int main(int argc, char* argv[]) {
                 result
             );
 
-            if (ptr != str.data() + str.size()) {
+            if (
+                ec != std::errc{} ||
+                ptr != str.data() + str.size()
+            ) {
                 CC_LOG_ERROR("Failed to parse --exit-after-steps: {}", str);
                 return 2;
             }
 
-            if (ec == std::errc{}) {
-                exit_after_steps = result;
+            if (result < 0)
+                CC_LOG_WARNING("Negative value for --exit-after-steps: {}", result);
 
-                if (exit_after_steps < 0)
-                    CC_LOG_WARNING("Negative value for --exit-after-steps: {}", result);
-            }
-            else {
-                CC_LOG_ERROR("Failed to parse --exit-after-steps: {}", str);
-                return 2;
-            }
+            exit_after_steps = result;
         }
     }
 
@@ -73,6 +70,11 @@ int main(int argc, char* argv[]) {
         (!exit_after_steps || (*exit_after_steps)-- > 0)
     ) {
         window->poll_events(input);
+
+        using vespera::input::e_Key;
+
+        if (input.m_Keyboard[e_Key::w].m_Pressed)
+            CC_LOG_INFO("Pressed W");
 
         input.end_step();
     }
