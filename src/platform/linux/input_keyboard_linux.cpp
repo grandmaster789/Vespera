@@ -50,10 +50,13 @@ namespace vespera::input {
 
         case KEY_LEFTSHIFT:  return e_Key::left_shift;
         case KEY_RIGHTSHIFT: return e_Key::right_shift;
-        case KEY_LEFTCTRL:   return e_Key::left_control;
-        case KEY_RIGHTCTRL:  return e_Key::right_control;
+        case KEY_LEFTCTRL:   return e_Key::left_ctrl;
+        case KEY_RIGHTCTRL:  return e_Key::right_ctrl;
         case KEY_LEFTALT:    return e_Key::left_alt;
         case KEY_RIGHTALT:   return e_Key::right_alt;
+        case KEY_LEFTMETA:   return e_Key::left_super;
+        case KEY_RIGHTMETA:  return e_Key::right_super;
+        case KEY_MENU:       return e_Key::menu;
 
         case KEY_UP:    return e_Key::up;
         case KEY_DOWN:  return e_Key::down;
@@ -73,10 +76,11 @@ namespace vespera::input {
         case KEY_F11: return e_Key::f11;
         case KEY_F12: return e_Key::f12;
 
-        case KEY_ESC:   return e_Key::escape;
-        case KEY_SPACE: return e_Key::space;
-        case KEY_ENTER: return e_Key::enter;
-        case KEY_TAB:   return e_Key::tab;
+        case KEY_ESC:       return e_Key::escape;
+        case KEY_SPACE:     return e_Key::space;
+        case KEY_ENTER:     return e_Key::enter;
+        case KEY_TAB:       return e_Key::tab;
+        case KEY_BACKSPACE: return e_Key::backspace;
 
         default:
             return std::nullopt;

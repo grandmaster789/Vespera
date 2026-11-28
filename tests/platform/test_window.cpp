@@ -32,18 +32,88 @@ void platform_specific_keyrelease(vespera::platform::NativeWindow native) {
 #elif VESPERA_PLATFORM == VESPERA_PLATFORM_LINUX
 
 #include <platform/linux/platform_linux.h>
+#include <linux/input-event-codes.h>
+
+#include <cstdlib>
+
+namespace {
+    xcb_atom_t intern_atom(xcb_connection_t* connection, const char* name, std::uint16_t length) {
+        auto cookie = xcb_intern_atom(connection, 0, length, name);
+        auto* reply = xcb_intern_atom_reply(connection, cookie, nullptr);
+        CC_ASSERT_ALWAYS(reply != nullptr, "Expected the X atom reply");
+
+        auto atom = reply->atom;
+        std::free(reply);
+        return atom;
+    }
+
+    void send_key_event(vespera::platform::NativeWindow native, bool pressed) {
+        using vespera::platform::NativeWindow;
+
+        CC_ASSERT_ALWAYS(native.m_Discriminator == NativeWindow::e_Discriminator::linux_xcb, "Expected the xcb field active");
+        auto* connection = static_cast<xcb_connection_t*>(native.m_XcbConnection);
+        auto window = static_cast<xcb_window_t>(native.m_XcbWindow);
+        auto screens = xcb_setup_roots_iterator(xcb_get_setup(connection));
+
+        xcb_key_press_event_t event {};
+        event.response_type = (pressed ? XCB_KEY_PRESS : XCB_KEY_RELEASE) | 0x80;
+        event.detail = KEY_W + 8;
+        event.time = XCB_CURRENT_TIME;
+        event.root = screens.data->root;
+        event.event = window;
+        event.same_screen = 1;
+
+        auto cookie = xcb_send_event_checked(
+            connection,
+            0,
+            window,
+            pressed ? XCB_EVENT_MASK_KEY_PRESS : XCB_EVENT_MASK_KEY_RELEASE,
+            reinterpret_cast<const char*>(&event)
+        );
+        auto* error = xcb_request_check(connection, cookie);
+        CC_ASSERT_ALWAYS(error == nullptr, "Expected the synthetic key event to be accepted");
+        std::free(error);
+        xcb_flush(connection);
+    }
+}
 
 void platform_specific_close(vespera::platform::NativeWindow native) {
     using vespera::platform::NativeWindow;
 
     CC_ASSERT_ALWAYS(native.m_Discriminator == NativeWindow::e_Discriminator::linux_xcb, "Expected the xcb field active");
-    // TODO: Implement this
+    auto* connection = static_cast<xcb_connection_t*>(native.m_XcbConnection);
+    auto window = static_cast<xcb_window_t>(native.m_XcbWindow);
+
+    auto protocols = intern_atom(connection, "WM_PROTOCOLS", sizeof("WM_PROTOCOLS") - 1);
+    auto delete_window = intern_atom(connection, "WM_DELETE_WINDOW", sizeof("WM_DELETE_WINDOW") - 1);
+
+    xcb_client_message_event_t event {};
+    event.response_type = XCB_CLIENT_MESSAGE | 0x80;
+    event.format = 32;
+    event.window = window;
+    event.type = protocols;
+    event.data.data32[0] = delete_window;
+    event.data.data32[1] = XCB_CURRENT_TIME;
+
+    auto cookie = xcb_send_event_checked(
+        connection,
+        0,
+        window,
+        XCB_EVENT_MASK_NO_EVENT,
+        reinterpret_cast<const char*>(&event)
+    );
+    auto* error = xcb_request_check(connection, cookie);
+    CC_ASSERT_ALWAYS(error == nullptr, "Expected the synthetic close event to be accepted");
+    std::free(error);
+    xcb_flush(connection);
 }
 
 void platform_specific_keypress(vespera::platform::NativeWindow native) {
+    send_key_event(native, true);
 }
 
 void platform_specific_keyrelease(vespera::platform::NativeWindow native) {
+    send_key_event(native, false);
 }
 
 #else

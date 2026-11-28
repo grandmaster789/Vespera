@@ -16,6 +16,15 @@ namespace vespera::input {
             b.release();
     }
 
+    bool MouseState::all_buttons_are_released() const {
+        bool result = true;
+
+        for (auto& b: m_ButtonStates)
+            result &= !b.m_Down;
+
+        return result;
+    }
+
     ButtonState& MouseState::operator[](e_MouseButton button) {
         return m_ButtonStates[static_cast<std::size_t>(button)];
     }

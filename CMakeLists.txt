@@ -68,6 +68,13 @@ if(PROJECT_IS_TOP_LEVEL)
     target_sources(vespera_engine PRIVATE ${VesperaEngineSources})
     target_include_directories(vespera_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(vespera_engine PUBLIC clean-core typed-geometry)
+
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb)
+        target_link_libraries(vespera_engine PRIVATE PkgConfig::XCB)
+    endif()
+
     vespera_target_defaults(vespera_engine)
 
     # The game. A future game gets its own game/<name>/ and executable.

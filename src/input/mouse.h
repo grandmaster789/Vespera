@@ -24,6 +24,8 @@ namespace vespera::input {
         void clear_edges();
         void release_all();
 
+        [[nodiscard]] bool all_buttons_are_released() const;
+
         [[nodiscard]]       ButtonState& operator[](e_MouseButton button);
         [[nodiscard]] const ButtonState& operator[](e_MouseButton button) const;
 

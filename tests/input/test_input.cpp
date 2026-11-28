@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "platform/windows/input_keyboard_windows.h"
+#include "platform/linux/input_keyboard_linux.h"
 
 static bool pretty_close(float a, float b) {
     return std::abs(a - b) < 1e-4f;
@@ -141,6 +142,9 @@ void test_win32_scancode() {
 #elif VESPERA_PLATFORM == VESPERA_PLATFORM_LINUX
 
 void test_linux_evdev_code() {
+    using vespera::input::key_from_evdev_code;
+    using vespera::input::e_Key;
+
     CC_ASSERT_ALWAYS(key_from_evdev_code(17)  == e_Key::w,      "evdev KEY_W");
     CC_ASSERT_ALWAYS(key_from_evdev_code(103) == e_Key::up,     "evdev KEY_UP");
     CC_ASSERT_ALWAYS(key_from_evdev_code(1)   == e_Key::escape, "evdev KEY_ESC");

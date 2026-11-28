@@ -1,6 +1,7 @@
 #include "../platform.h"
 
 #if VESPERA_PLATFORM == VESPERA_PLATFORM_WINDOWS
+
 #include <iterator>
 
 #include "platform_windows.h"
@@ -24,7 +25,7 @@ namespace vespera::platform {
             WPARAM wparam,
             LPARAM lparam
         ) {
-            using vespera::input::e_MouseButton;
+            using input::e_MouseButton;
 
             switch (msg) {
             case WM_CLOSE: {
@@ -39,6 +40,7 @@ namespace vespera::platform {
                 // let DefWindowProcW handle alt+F4, other keys are handled by us
                 if (msg == WM_SYSKEYDOWN && wparam != VK_F4)
                     return 0;
+
                 break;
 
             case WM_KEYUP:
@@ -53,41 +55,22 @@ namespace vespera::platform {
                 if (m_InputState) {
                     auto old_position = m_InputState->m_Mouse.m_Position;
                     m_InputState->m_Mouse.m_Position = tg::pos2i { x, y };
-                    m_InputState->m_Mouse.m_Delta    = m_InputState->m_Mouse.m_Position - old_position;
+
+                    if (!m_HasPosition)
+                        m_HasPosition = true;
+                    else
+                        m_InputState->m_Mouse.m_Delta += m_InputState->m_Mouse.m_Position - old_position;
                 }
                 return 0;
             }
 
-            case WM_LBUTTONDOWN: {
-                if (m_InputState)
-                    m_InputState->m_Mouse[e_MouseButton::left].press();
-                return 0;
-            }
-            case WM_LBUTTONUP: {
-                if (m_InputState)
-                    m_InputState->m_Mouse[e_MouseButton::left].release();
-                return 0;
-            }
-            case WM_RBUTTONDOWN: {
-                if (m_InputState)
-                    m_InputState->m_Mouse[e_MouseButton::right].press();
-                return 0;
-            }
-            case WM_RBUTTONUP: {
-                if (m_InputState)
-                    m_InputState->m_Mouse[e_MouseButton::right].release();
-                return 0;
-            }
-            case WM_MBUTTONDOWN: {
-                if (m_InputState)
-                    m_InputState->m_Mouse[e_MouseButton::middle].press();
-                return 0;
-            }
-            case WM_MBUTTONUP: {
-                if (m_InputState)
-                    m_InputState->m_Mouse[e_MouseButton::middle].release();
-                return 0;
-            }
+            case WM_LBUTTONDOWN:
+            case WM_LBUTTONUP:
+            case WM_RBUTTONDOWN:
+            case WM_RBUTTONUP:
+            case WM_MBUTTONDOWN:
+            case WM_MBUTTONUP:
+                return on_mouse_button(msg);
 
             case WM_MOUSEWHEEL: {
                 if (m_InputState) {
@@ -103,6 +86,9 @@ namespace vespera::platform {
             case WM_KILLFOCUS:
                 if (m_InputState)
                     m_InputState->release_all();
+
+                m_HasPosition = false;
+
                 return 0;
 
             default:
@@ -146,6 +132,44 @@ namespace vespera::platform {
             }
         }
 
+        LRESULT on_mouse_button(UINT msg) {
+            using input::e_MouseButton;
+
+            if (m_InputState) {
+                e_MouseButton btn = e_MouseButton::count;
+                bool pressed = true;
+
+                switch (msg) {
+                case WM_LBUTTONDOWN: btn = e_MouseButton::left;   break;
+                case WM_RBUTTONDOWN: btn = e_MouseButton::right;  break;
+                case WM_MBUTTONDOWN: btn = e_MouseButton::middle; break;
+
+                case WM_LBUTTONUP: btn = e_MouseButton::left;   pressed = false; break;
+                case WM_RBUTTONUP: btn = e_MouseButton::right;  pressed = false; break;
+                case WM_MBUTTONUP: btn = e_MouseButton::middle; pressed = false; break;
+
+                default:
+                    break;
+                }
+
+                if (btn != e_MouseButton::count) {
+                    if (pressed) {
+                        m_InputState->m_Mouse[btn].press();
+                        SetCapture(m_Handle);
+                    }
+                    else {
+                        m_InputState->m_Mouse[btn].release();
+
+                        // if no buttons are held, release the capture
+                        if (m_InputState->m_Mouse.all_buttons_are_released())
+                            ReleaseCapture();
+                    }
+                }
+            }
+
+            return 0;
+        }
+
         static LRESULT CALLBACK wnd_proc(
             HWND   hwnd,
             UINT   msg,
@@ -178,6 +202,7 @@ namespace vespera::platform {
 
         HWND               m_Handle         = nullptr;
         bool               m_CloseRequested = false;
+        bool               m_HasPosition    = false; // flag that skips the first mouse move event
         input::InputState* m_InputState     = nullptr;
     };
 
