@@ -75,7 +75,10 @@ if(PROJECT_IS_TOP_LEVEL)
     target_include_directories(vespera_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(vespera_engine PUBLIC clean-core typed-geometry)
 
-    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+        # xinput.lib is XInput 1.4, which ships with Windows 8 and later.
+        target_link_libraries(vespera_engine PRIVATE xinput)
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         find_package(PkgConfig REQUIRED)
         pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb)
         target_link_libraries(vespera_engine PRIVATE PkgConfig::XCB)
