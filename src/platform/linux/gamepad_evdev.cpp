@@ -45,8 +45,8 @@ namespace vespera::platform {
         constexpr std::array<std::pair<std::uint16_t, e_GamepadButton>, 10> k_ButtonMappings {{
             { BTN_SOUTH,  e_GamepadButton::a },
             { BTN_EAST,   e_GamepadButton::b },
-            { BTN_NORTH,  e_GamepadButton::x },
-            { BTN_WEST,   e_GamepadButton::y },
+            { BTN_X,      e_GamepadButton::x },
+            { BTN_Y,      e_GamepadButton::y },
             { BTN_TL,     e_GamepadButton::left_shoulder },
             { BTN_TR,     e_GamepadButton::right_shoulder },
             { BTN_SELECT, e_GamepadButton::back },
@@ -91,7 +91,7 @@ namespace vespera::platform {
                 fd,
                 EVIOCGBIT(EV_KEY, sizeof(key_capabilities)),
                 key_capabilities.data()
-            ) != 0)
+            ) < 0)
                 return false;
 
             return bit_is_set(key_capabilities, BTN_GAMEPAD);
@@ -127,22 +127,17 @@ namespace vespera::platform {
                     if (errno == EAGAIN || errno == EWOULDBLOCK)
                         break;
 
-                    if (errno == ENODEV)
-                        disconnect(state);
-
+                    disconnect(state);
                     return;
-                }
-
-                if (result != static_cast<ssize_t>(sizeof(event))) {
-                    refresh_state(state);
-                    break;
                 }
 
                 if (m_DiscardEvents) {
                     if (event.type == EV_SYN &&
                         event.code == SYN_REPORT
-                    )
+                    ) {
                         m_DiscardEvents = false;
+                        refresh_state(state);
+                    }
 
                     continue;
                 }
@@ -181,10 +176,9 @@ namespace vespera::platform {
             }
 
             case EV_SYN:
-                if (event.code == SYN_DROPPED) {
-                    refresh_state(state);
+                if (event.code == SYN_DROPPED)
                     m_DiscardEvents = true;
-                }
+
                 break;
 
             default:
@@ -230,7 +224,7 @@ namespace vespera::platform {
                             .insert(path.string())
                             .second
                     )
-                        CC_LOG_INFO("Cannot access gamepad device {}: {}", path.string(), std::strerror(open_error));
+                        CC_LOG_INFO("Cannot open input device {}: {}", path.string(), std::strerror(open_error));
 
                     continue;
                 }
@@ -299,18 +293,18 @@ namespace vespera::platform {
         }
 
         void refresh_state(GamepadState& state) {
-            m_KeyBits.fill(0);
+            KeyBits key_bits {};
 
             if (::ioctl(
                 m_Fd,
-                EVIOCGKEY(sizeof(m_KeyBits)),
-                m_KeyBits.data()
-            ) == 0) {
+                EVIOCGKEY(sizeof(key_bits)),
+                key_bits.data()
+            ) >= 0) {
                 for (const auto& [code, button] : k_ButtonMappings)
                     update_button(
                         state,
                         button,
-                        bit_is_set(m_KeyBits, code)
+                        bit_is_set(key_bits, code)
                     );
             }
 
@@ -378,7 +372,6 @@ namespace vespera::platform {
         bool        m_DiscardEvents = false;
 
         std::array<input_absinfo, ABS_CNT> m_AxisInfo {};
-        KeyBits                            m_KeyBits  {};
         std::unordered_set<std::string>    m_DeniedPaths;
     };
 
