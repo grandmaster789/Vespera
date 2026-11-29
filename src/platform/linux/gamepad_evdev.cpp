@@ -99,7 +99,7 @@ namespace vespera::platform {
     }
 
     struct Gamepad::Impl {
-        using input::GamepadState;
+        using GamepadState = input::GamepadState;
 
         ~Impl() {
             close_device();
