@@ -45,6 +45,7 @@ namespace vespera::platform {
         Window& operator = (const Window&) = delete;
 
                       void         poll_events(input::InputState& is); // drains the OS queue without blocking
+                      void         close();
         [[nodiscard]] bool         close_requested() const;
         [[nodiscard]] tg::vec2i    client_size() const;
         [[nodiscard]] NativeWindow native() const;

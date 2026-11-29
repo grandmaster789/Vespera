@@ -336,6 +336,10 @@ namespace vespera::platform {
         m_Impl->m_InputState = nullptr;
     }
 
+    void Window::close() {
+        m_Impl->m_CloseRequested = true;
+    }
+
     bool Window::close_requested() const {
         return m_Impl->m_CloseRequested;
     }

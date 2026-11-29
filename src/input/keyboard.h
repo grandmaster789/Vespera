@@ -3,8 +3,10 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 
 #include "button.h"
+#include "clean-core/string/formatter.hh" // cc::custom::formatter, cc::format_sink
 
 namespace vespera::input {
     // NOTE this is an incomplete list, add entries as needed
@@ -26,6 +28,10 @@ namespace vespera::input {
         void clear_all_edges();
         void release_all();
 
+        // NOTE this is not the most efficient way to do this, but it's simple and works
+        void set_press_callback  (const std::function<void(e_Key)>& callback);
+        void set_release_callback(const std::function<void(e_Key)>& callback);
+
         [[nodiscard]]       ButtonState& operator[](e_Key k);
         [[nodiscard]] const ButtonState& operator[](e_Key k) const;
 
@@ -34,5 +40,19 @@ namespace vespera::input {
 
     // physical key translation is platform specific, see platform/[$]/input_keyboard_[$].[h, cpp]
 }
+
+template <>
+struct cc::custom::formatter<vespera::input::e_Key> {
+    static consteval void validate(string_view spec) {
+        if (!spec.empty())
+            throw "e_Key takes no format spec";
+    }
+
+    static void format(
+        format_sink           out,
+        string_view           spec,
+        vespera::input::e_Key k
+    );
+};
 
 #endif

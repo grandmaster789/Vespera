@@ -35,7 +35,16 @@ namespace vespera::core {
         // NOTE there are separate flags for debugging and profiling domains
         g_vespera_domain.set_enabled(cc::rec::level::debug, true);
 
-        g_vespera_console_listener = cc::rec::install_default_console_listener();
+        cc::rec::initialize();
+
+        // register our own console listener
+        static cc::rec::console_listener s_console {
+            cc::rec::console_options::from_environment({
+                .min_level = cc::rec::level::debug
+            })
+        };
+
+        g_vespera_console_listener = cc::rec::register_listener(s_console);
     }
 
     void Engine::shutdown() {
