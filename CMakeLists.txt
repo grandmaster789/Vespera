@@ -64,10 +64,26 @@ if(PROJECT_IS_TOP_LEVEL)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/*.inl"
     )
+    # Each OS compiles only its own backend under src/platform/<os>/.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+        list(FILTER VesperaEngineSources EXCLUDE REGEX "/src/platform/linux/")
+    else()
+        list(FILTER VesperaEngineSources EXCLUDE REGEX "/src/platform/windows/")
+    endif()
 
     target_sources(vespera_engine PRIVATE ${VesperaEngineSources})
     target_include_directories(vespera_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(vespera_engine PUBLIC clean-core typed-geometry)
+
+    if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+        # xinput.lib is XInput 1.4, which ships with Windows 8 and later.
+        target_link_libraries(vespera_engine PRIVATE xinput)
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb)
+        target_link_libraries(vespera_engine PRIVATE PkgConfig::XCB)
+    endif()
+
     vespera_target_defaults(vespera_engine)
 
     # The game. A future game gets its own game/<name>/ and executable.
@@ -84,8 +100,10 @@ if(PROJECT_IS_TOP_LEVEL)
     target_compile_definitions(vespera PRIVATE VESPERA_VERSION="${PROJECT_VERSION}")
     vespera_target_defaults(vespera)
 
-    # Smoke test: the game starts and exits cleanly.
-    add_test(NAME game_runs COMMAND vespera)
+    # Smoke test: the game starts, runs a few steps and exits cleanly.
+    # The timeout makes a loop that never exits fail instead of hanging CI.
+    add_test(NAME game_runs COMMAND vespera --exit-after-steps 60)
+    set_tests_properties(game_runs PROPERTIES TIMEOUT 10)
 
     # Unit tests: each tests/<dir>/<name>.cpp is its own executable named
     # <dir>_<name> (e.g. tests/core/test_logger.cpp -> core_test_logger).

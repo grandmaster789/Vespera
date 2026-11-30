@@ -1,5 +1,5 @@
-#ifndef VESPERA_CORE_PLATFORM_H
-#define VESPERA_CORE_PLATFORM_H
+#ifndef VESPERA_PLATFORM_PLATFORM_H
+#define VESPERA_PLATFORM_PLATFORM_H
 
 // main platform-specific dispatch per platform
 
@@ -14,7 +14,7 @@
     #error "Unsupported platform"
 #endif
 
-namespace vespera::core {
+namespace vespera::platform {
     enum class e_Platform {
         windows = VESPERA_PLATFORM_WINDOWS,
         linux   = VESPERA_PLATFORM_LINUX

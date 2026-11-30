@@ -2,8 +2,9 @@
 #define VESPERA_CORE_ARENA_H
 
 #include <cstddef>
-#include <span>
 #include <type_traits>
+
+#include <clean-core/container/span.hh>
 
 namespace vespera::core {
     // Bump allocator over a caller-owned buffer. The arena does not own the
@@ -11,7 +12,7 @@ namespace vespera::core {
     // Construct from any contiguous container with create_arena(buffer).
     class Arena {
     public:
-        explicit Arena(std::span<std::byte> buffer) noexcept;
+        explicit Arena(cc::span<std::byte> buffer) noexcept;
 
         Arena(const Arena&) = delete;
         Arena& operator=(const Arena&) = delete;
@@ -21,13 +22,13 @@ namespace vespera::core {
 
         // returns nullptr if the allocation fails
         std::byte* try_allocate(
-            std::size_t num_bytes,
-            std::size_t alignment = std::size_t{alignof(std::max_align_t)}
+            size_t num_bytes,
+            size_t alignment = size_t{ alignof(std::max_align_t) }
         ) noexcept;
 
         void reset() noexcept;
-        [[nodiscard]] std::size_t capacity() const noexcept;
-        [[nodiscard]] std::size_t bytes_available() const noexcept;
+        [[nodiscard]] size_t capacity() const noexcept;
+        [[nodiscard]] size_t bytes_available() const noexcept;
 
         template <typename T, typename... Args>
         requires
@@ -39,7 +40,7 @@ namespace vespera::core {
         requires
             std::is_default_constructible_v<T> &&
             std::is_trivially_destructible_v<T>
-        std::span<T> create_array(std::size_t count);
+        cc::span<T> create_array(size_t count);
 
     private:
         std::byte* m_Begin   = nullptr;
@@ -49,9 +50,11 @@ namespace vespera::core {
 
     // Takes an lvalue so temporaries can't be used as backing storage.
     template <typename t_Buffer>
-    requires requires (t_Buffer& b) { std::as_writable_bytes(std::span(b)); }
+    requires requires (t_Buffer& b) {
+        cc::as_mutable_bytes(b);
+    }
     Arena create_arena(t_Buffer& buffer) noexcept {
-        return Arena(std::as_writable_bytes(std::span(buffer)));
+        return Arena(cc::as_mutable_bytes(buffer));
     }
 }
 

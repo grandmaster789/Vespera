@@ -1,0 +1,6 @@
+#ifndef VESPERA_PLATFORM_PLATFORM_LINUX_H
+#define VESPERA_PLATFORM_PLATFORM_LINUX_H
+
+#include <xcb/xcb.h>
+
+#endif

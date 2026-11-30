@@ -1,10 +1,11 @@
 #include <core/arena.h>
-#include "clean-core/common/assert.hh"
 
-#include <array>
+#include <clean-core/common/assert.hh>
+#include <clean-core/container/fixed_array.hh>
+#include <clean-core/container/vector.hh>
+#include <clean-core/container/span.hh>
+
 #include <cstdint>
-#include <span>
-#include <vector>
 
 using vespera::core::Arena;
 
@@ -23,7 +24,7 @@ struct alignas(16) Aligned16 {
 
 int main() {
     // create<T> constructs a usable object
-    std::array<unsigned char, 1024> buffer = {};
+    cc::fixed_array<unsigned char, 1024> buffer = {};
     auto arena = vespera::core::create_arena(buffer);
 
     CC_ASSERT_ALWAYS(arena.capacity() == sizeof(buffer), "capacity must equal buffer size in bytes");
@@ -37,16 +38,19 @@ int main() {
     CC_ASSERT_ALWAYS(foo->f == 2.718f, "Expected f == 2.718");
 
     // capacity is measured in bytes for non-byte element types
-    std::vector<Foo> foo_buffer(256);
+    cc::vector<Foo> foo_buffer;
+    foo_buffer.resize_to_defaulted(256);
     auto arena2 = vespera::core::create_arena(foo_buffer);
 
     CC_ASSERT_ALWAYS(arena2.capacity() == foo_buffer.size() * sizeof(Foo), "capacity must be in bytes, not elements");
 
     auto* bar = arena2.create<Foo>(789, 3.33f);
+    CC_ASSERT_ALWAYS(bar, "Expected allocation to succeed");
     CC_ASSERT_ALWAYS(bar->i == 789, "Expected i == 789");
     CC_ASSERT_ALWAYS(bar->f == 3.33f, "Expected f == 3.33");
 
     auto* baz = arena2.create<Baz>();
+    CC_ASSERT_ALWAYS(baz, "Expected allocation to succeed");
     CC_ASSERT_ALWAYS(baz->b, "Expected baz->b == true");
 
     // create_array value-initializes and returns the start of the array
@@ -72,10 +76,22 @@ int main() {
     // exhaustion returns nullptr / empty span and never underflows
     arena.reset();
     while (arena.try_allocate(100, 1)) {}
-    CC_ASSERT_ALWAYS(arena.bytes_available() < 100, "Expected arena to be nearly full");
+    CC_ASSERT_ALWAYS(arena.bytes_available() < 100,                                 "Expected arena to be nearly full");
     CC_ASSERT_ALWAYS(arena.try_allocate(arena.bytes_available() + 1, 1) == nullptr, "Expected over-allocation to fail");
-    CC_ASSERT_ALWAYS(arena.try_allocate(arena.bytes_available(), 1) != nullptr, "Expected exact fit to succeed");
-    CC_ASSERT_ALWAYS(arena.bytes_available() == 0, "Expected arena to be full");
-    CC_ASSERT_ALWAYS(arena.create<Foo>() == nullptr, "Expected create to fail when full");
-    CC_ASSERT_ALWAYS(arena.create_array<int>(1).empty(), "Expected create_array to fail when full");
+    CC_ASSERT_ALWAYS(arena.try_allocate(arena.bytes_available(), 1) != nullptr,     "Expected exact fit to succeed");
+    CC_ASSERT_ALWAYS(arena.bytes_available() == 0,                                  "Expected arena to be full");
+    CC_ASSERT_ALWAYS(arena.create<Foo>() == nullptr,                                "Expected create to fail when full");
+    CC_ASSERT_ALWAYS(arena.create_array<int>(1).empty(),                            "Expected create_array to fail when full");
+
+    // Padding larger than the remaining space
+    {
+        alignas(16) cc::fixed_array<std::byte, 1024> raw = {};
+        Arena odd(cc::span(raw.data(), 1001)); // end at +1001, not 16-aligned
+
+        CC_ASSERT_ALWAYS(odd.try_allocate(995, 1), "...");
+
+        // cursor at +995, 6 bytes left; aligning to 16 needs 13 bytes of padding
+        CC_ASSERT_ALWAYS(odd.try_allocate(1, 16) == nullptr, "padding past the end must fail");
+        CC_ASSERT_ALWAYS(odd.bytes_available() == 6,         "a failed allocation must not consume space");
+    }
 }

@@ -1,10 +1,10 @@
-#include "platform.h"
+#include "../platform.h"
 
 #if VESPERA_PLATFORM == VESPERA_PLATFORM_WINDOWS
 
 #include "platform_windows.h"
 
-namespace vespera::core {
+namespace vespera::platform {
 }
 
 #endif

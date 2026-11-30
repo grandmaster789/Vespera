@@ -1,13 +1,11 @@
 #ifndef VESPERA_CORE_ARENA_INL
 #define VESPERA_CORE_ARENA_INL
 
-#include <cstdint>
 #include <memory>
-#include <new>
 #include <utility>
 
 #include "core/arena.h"
-#include "clean-core/common/assert.hh"
+#include <clean-core/common/assert.hh>
 
 namespace vespera::core {
     template <typename T, typename... Args>
@@ -26,7 +24,7 @@ namespace vespera::core {
     requires
         std::is_default_constructible_v<T> &&
         std::is_trivially_destructible_v<T>
-    std::span<T> Arena::create_array(std::size_t count) {
+    cc::span<T> Arena::create_array(size_t count) {
         CC_ASSERT(count <= SIZE_MAX / sizeof(T), "would overflow");
 
         auto* bytes = try_allocate(sizeof(T) * count, alignof(T));
@@ -37,7 +35,7 @@ namespace vespera::core {
         T* arr = reinterpret_cast<T*>(bytes);
         std::uninitialized_value_construct_n(arr, count);
 
-        return {arr, count};
+        return cc::span {arr, static_cast<cc::isize>(count) };
     }
 }
 
