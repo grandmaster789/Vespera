@@ -45,10 +45,12 @@ int main() {
     CC_ASSERT_ALWAYS(arena2.capacity() == foo_buffer.size() * sizeof(Foo), "capacity must be in bytes, not elements");
 
     auto* bar = arena2.create<Foo>(789, 3.33f);
+    CC_ASSERT_ALWAYS(bar, "Expected allocation to succeed");
     CC_ASSERT_ALWAYS(bar->i == 789, "Expected i == 789");
     CC_ASSERT_ALWAYS(bar->f == 3.33f, "Expected f == 3.33");
 
     auto* baz = arena2.create<Baz>();
+    CC_ASSERT_ALWAYS(baz, "Expected allocation to succeed");
     CC_ASSERT_ALWAYS(baz->b, "Expected baz->b == true");
 
     // create_array value-initializes and returns the start of the array

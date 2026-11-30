@@ -6,7 +6,7 @@
 #include <typed-geometry/linalg/vec.hh>
 #include <clean-core/string/formatter.hh>
 #include <clean-core/container/fixed_array.hh>
-#include <clean-core/function/unique_function.hh>
+#include <clean-core/function/function_ref.hh>
 
 #include "button.h"
 
@@ -24,7 +24,7 @@ namespace vespera::input {
 
     struct GamepadState {
         using ButtonList     = cc::fixed_array<ButtonState, static_cast<std::size_t>(e_GamepadButton::count)>;
-        using ButtonCallback = cc::unique_function<void(e_GamepadButton, const ButtonState&)>;
+        using ButtonCallback = cc::function_ref<void(e_GamepadButton, const ButtonState&)>;
 
         void connect();
         void disconnect();

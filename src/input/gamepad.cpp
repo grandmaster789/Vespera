@@ -133,6 +133,6 @@ void cc::custom::formatter<vespera::input::e_GamepadButton>::format(
         case e_GamepadButton::dpad_left:  out.put("<Gamepad dpad left>");  break;
         case e_GamepadButton::dpad_right: out.put("<Gamepad dpad right>"); break;
 
-        case e_GamepadButton::count:  out.put("<Mouse button count>");  break;
+        case e_GamepadButton::count:  out.put("<Gamepad button count>");  break;
     }
 }

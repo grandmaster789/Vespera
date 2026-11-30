@@ -218,8 +218,9 @@ namespace vespera::platform {
                 if (fd < 0) {
                     const int open_error = errno;
 
-                    if (open_error == EACCES) {
-                        m_DeniedPaths.insert(path.string().c_str());
+                    if (open_error == EACCES &&
+                        m_DeniedPaths.insert(path.string().c_str())
+                    ) {
                         CC_LOG_INFO("Cannot open input device {}: {}", path.string(), std::strerror(open_error));
                     }
 

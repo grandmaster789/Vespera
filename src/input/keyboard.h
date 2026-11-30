@@ -6,7 +6,7 @@
 #include "button.h"
 #include <clean-core/string/formatter.hh> // cc::custom::formatter, cc::format_sink
 #include <clean-core/container/fixed_array.hh>
-#include <clean-core/function/unique_function.hh>
+#include <clean-core/function/function_ref.hh>
 
 namespace vespera::input {
     // NOTE this is an incomplete list, add entries as needed
@@ -24,7 +24,7 @@ namespace vespera::input {
 
     struct KeyboardState {
         using KeyList     = cc::fixed_array<ButtonState, static_cast<std::size_t>(e_Key::count)>;
-        using KeyCallback = cc::unique_function<void(e_Key, const ButtonState&)>;
+        using KeyCallback = cc::function_ref<void(e_Key, const ButtonState&)>;
 
         void clear_all_edges();
         void release_all();

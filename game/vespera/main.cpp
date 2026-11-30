@@ -1,53 +1,34 @@
-#include <charconv>
-#include <string_view>
-#include <optional>
-#include <format>
-#include <expected>
-
 #include "core/engine.h"
 #include "core/fixed_step.h"
 #include "platform/window.h"
 #include "platform/gamepad.h"
 #include "input/input.h"
 
-#include "clean-core/record/log.hh"
-#include "clean-core/record/domain.hh"
-#include "clean-core/thread/thread.hh"
-#include "clean-core/common/time.hh"
+#include <clean-core/record/log.hh>
+#include <clean-core/record/domain.hh>
+#include <clean-core/thread/thread.hh>
+#include <clean-core/common/time.hh>
+#include <clean-core/error/optional.hh>
+#include <clean-core/error/result.hh>
+#include <clean-core/string/from_string.hh>
+#include <clean-core/string/string_view.hh>
 
-std::expected<std::optional<int>, std::string> parse_arg_exit_after_steps(
+cc::result<cc::optional<int>> parse_arg_exit_after_steps(
     int argc,
     char* argv[],
     int i
 ) {
-    // positional interpretation of --exit-after-steps
-    if (argv[i] == std::string_view("--exit-after-steps")) {
-        if (i + 1 >= argc)
-            return std::unexpected("Missing argument for --exit-after-steps");
+    if (argv[i] != cc::string_view("--exit-after-steps"))
+        return cc::optional<int>{}; // not our flag, indicate success with no value
 
-        // parse the positional argument directly after the flag
-        std::string_view str{argv[i + 1]};
-        int result{};
+    if (i + 1 >= argc)
+        return cc::error("Missing argument for --exit-after-steps");
 
-        auto [ptr, ec] = std::from_chars(
-            str.data(),
-            str.data() + str.size(),
-            result
-        );
+    auto num_steps = cc::from_string<int>(argv[i + 1]);
+    if (!num_steps.has_value())
+        return cc::error(cc::format("--exit-after-steps failed to parse '{}'", argv[i + 1]));
 
-        if (
-            ec != std::errc{} ||           // verify that parsing was successful
-            ptr != str.data() + str.size() // verify that the entire string was parsed
-        )
-            return std::unexpected(std::format("Failed to parse --exit-after-steps: {}", str));
-
-        if (result < 0)
-            CC_LOG_WARNING("Negative value for --exit-after-steps: {}", result);
-
-        return result;
-    }
-
-    return std::nullopt;
+    return num_steps;
 }
 
 int main(int argc, char* argv[]) {
@@ -66,17 +47,17 @@ int main(int argc, char* argv[]) {
 
     cc::rec::g_default_domain.set_enabled(cc::rec::level::debug, true); // enable debug logging for the default domain
 
-    std::optional<int> exit_after_steps;
+    cc::optional<int> exit_after_steps;
 
     CC_LOG_INFO("Vespera {}", VESPERA_VERSION);
 
     // NOTE not super clean, but this will work while we only have a single
     //      commandline flag with a positional argument directly after it
     for (int i = 0; i < argc; ++i) {
-        if (!exit_after_steps) {
+        if (!exit_after_steps.has_value()) {
             auto parse_result = parse_arg_exit_after_steps(argc, argv, i);
 
-            if (!parse_result.has_value()) {
+            if (parse_result.has_error()) {
                 CC_LOG_ERROR("{}", parse_result.error());
                 return 2;
             }
@@ -176,17 +157,17 @@ int main(int argc, char* argv[]) {
         int num_steps = stepper.advance(now - previous);
 
         for (int i = 0; i < num_steps; ++i) {
-            if (exit_after_steps) {
-                (*exit_after_steps)--;
-                CC_LOG_DEBUG("Exiting after {} steps", *exit_after_steps);
-
-                if (*exit_after_steps <= 0)
-                    return 0;
-            }
-
             game_step(input);
 
             input.end_step();
+
+            if (exit_after_steps.has_value()) {
+                exit_after_steps.value()--;
+                CC_LOG_DEBUG("Exiting after {} steps", exit_after_steps.value());
+
+                if (exit_after_steps.value() <= 0)
+                    return 0;
+            }
         }
 
         previous = now;

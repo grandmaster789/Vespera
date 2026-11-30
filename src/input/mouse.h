@@ -7,7 +7,7 @@
 #include <typed-geometry/linalg/pos.hh>
 #include <clean-core/string/formatter.hh>
 #include <clean-core/container/fixed_array.hh>
-#include <clean-core/function/unique_function.hh>
+#include <clean-core/function/function_ref.hh>
 
 #include "button.h"
 
@@ -21,7 +21,7 @@ namespace vespera::input {
 
     struct MouseState {
         using MouseButtonList     = cc::fixed_array<ButtonState, static_cast<std::size_t>(e_MouseButton::count)>;
-        using MouseButtonCallback = cc::unique_function<void(e_MouseButton, const ButtonState&)>;
+        using MouseButtonCallback = cc::function_ref<void(e_MouseButton, const ButtonState&)>;
 
         void clear_deltas();
         void clear_edges();

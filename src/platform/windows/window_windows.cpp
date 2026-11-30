@@ -237,7 +237,8 @@ namespace vespera::platform {
         }
 
         // https://learn.microsoft.com/en-us/windows/win32/winmsg/window-styles
-        DWORD style = WS_POPUP;
+        // NOTE this is temporary until the plan has been verified to work
+        DWORD style = WS_OVERLAPPEDWINDOW & ~(WS_THICKFRAME | WS_MAXIMIZEBOX); // this disables resize controls
 
         RECT rect {
             .left   = 0,
