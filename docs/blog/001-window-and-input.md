@@ -2,7 +2,7 @@
 
 At the end of M0, Vespera could start, initialize clean-core, log a line and exit cleanly. For M1 I wanted to turn that into the skeleton of a game: a native window on Windows and Linux, keyboard, mouse and gamepad input, and a fixed-step loop that survives a debugger break without exploding afterwards.
 
-There are still no pixels to show. This milestone is about everything that has to exist before pixels mean anything.
+There are still no pixels to show. This milestone is still about setting up infrastructure - a window to host the graphics in, reading from typical input devices, and making sure everything still works on both Windows and Linux.
 
 ## Input becomes data
 
