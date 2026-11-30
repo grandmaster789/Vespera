@@ -1,5 +1,7 @@
 #include "gamepad.h"
 
+#include <algorithm>
+
 namespace vespera::input {
     void GamepadState::connect() {
         m_Connected = true; // placeholder
@@ -89,11 +91,7 @@ namespace vespera::input {
             return tg::vec2f::zero;
 
         // the area around the deadzone should smoothly transition from 0 to 1
-        float minimum = len;
-        if (minimum < 1.0f)
-            minimum = 1.0f;
-
-        auto new_len = (minimum - deadzone) / (1.0f - deadzone);
+        auto new_len = (std::min(len, 1.0f) - deadzone) / (1.0f - deadzone);
 
         return (stick / len) * new_len;
     }
