@@ -37,7 +37,7 @@ namespace vespera::core {
         T* arr = reinterpret_cast<T*>(bytes);
         std::uninitialized_value_construct_n(arr, count);
 
-        return {arr, count};
+        return cc::span {arr, static_cast<cc::isize>(count) };
     }
 }
 

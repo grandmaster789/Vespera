@@ -26,16 +26,22 @@ namespace vespera::input {
     }
 
     ButtonState& MouseState::operator[](e_MouseButton button) {
-        return m_ButtonStates[static_cast<std::size_t>(button)];
+        using MT = std::underlying_type_t<e_MouseButton>;
+
+        return m_ButtonStates[static_cast<MT>(button)];
     }
 
     const ButtonState& MouseState::operator[](e_MouseButton button) const {
-        return m_ButtonStates[static_cast<std::size_t>(button)];
+        using MT = std::underlying_type_t<e_MouseButton>;
+
+        return m_ButtonStates[static_cast<MT>(button)];
     }
 
     void MouseState::for_all_buttons(MouseButtonCallback callback) const {
-        for (std::underlying_type_t<e_MouseButton> i = 0;
-            i < static_cast<std::underlying_type_t<e_MouseButton>>(e_MouseButton::count);
+        using MT = std::underlying_type_t<e_MouseButton>;
+
+        for (MT i = 0;
+            i < static_cast<MT>(e_MouseButton::count);
             ++i
         )
             callback(

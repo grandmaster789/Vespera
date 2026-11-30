@@ -129,19 +129,21 @@ int main() {
 
     Engine engine;
 
-    auto win = Window::create({
+    auto win_result = Window::create({
         .m_Title  = "Test",
         .m_Width  = 320,
         .m_Height = 240
     });
-    CC_ASSERT_ALWAYS(win.has_value(), "Window creation should succeed");
+    CC_ASSERT_ALWAYS(win_result.has_value(), "Window creation should succeed");
+
+    auto win = std::move(win_result.value());
 
     InputState is;
     for (int i = 0; i < 10; ++i)
-        win->poll_events(is);
-    CC_ASSERT_ALWAYS(!win->close_requested(), "Window should keep open");
+        win.poll_events(is);
+    CC_ASSERT_ALWAYS(!win.close_requested(), "Window should keep open");
 
-    auto native = win->native();
+    auto native = win.native();
     switch (native.m_Discriminator) {
         case NativeWindow::e_Discriminator::windows:
             CC_ASSERT_ALWAYS(native.m_Hwnd != nullptr, "The active native handle should be non-null");
@@ -157,24 +159,24 @@ int main() {
 
     platform_specific_keypress(native);
     for (int i = 0; i < 100; ++i) {
-        win->poll_events(is);
+        win.poll_events(is);
         if (is.m_Keyboard[vespera::input::e_Key::w].m_Pressed)
             break;
     }
     CC_ASSERT_ALWAYS(is.m_Keyboard[vespera::input::e_Key::w].m_Pressed, "Expecting platform-specific keypress messages to manipulate the keyboard state");
 
     platform_specific_keyrelease(native);
-    for (int i = 0; i < 100 && !win->close_requested(); ++i) {
-        win->poll_events(is);
+    for (int i = 0; i < 100 && !win.close_requested(); ++i) {
+        win.poll_events(is);
         if (is.m_Keyboard[vespera::input::e_Key::w].m_Released)
             break;
     }
     CC_ASSERT_ALWAYS(is.m_Keyboard[vespera::input::e_Key::w].m_Released, "Expecting platform-specific keyrelease messages to manipulate the keyboard state");
 
     platform_specific_close(native);
-    for (int i = 0; i < 100 && !win->close_requested(); ++i)
-        win->poll_events(is);
-    CC_ASSERT_ALWAYS(win->close_requested(), "the close message is honoured");
+    for (int i = 0; i < 100 && !win.close_requested(); ++i)
+        win.poll_events(is);
+    CC_ASSERT_ALWAYS(win.close_requested(), "the close message is honoured");
 
     return 0;
 }

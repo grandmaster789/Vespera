@@ -51,14 +51,10 @@ namespace vespera::core {
     // Takes an lvalue so temporaries can't be used as backing storage.
     template <typename t_Buffer>
     requires requires (t_Buffer& b) {
-        cc::as_mutable_bytes(cc::span(b));
+        cc::as_mutable_bytes(b);
     }
     Arena create_arena(t_Buffer& buffer) noexcept {
-        return Arena(
-            cc::as_mutable_bytes(
-                cc::span(buffer)
-            )
-        );
+        return Arena(cc::as_mutable_bytes(buffer));
     }
 }
 

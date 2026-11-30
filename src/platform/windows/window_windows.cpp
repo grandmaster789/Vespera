@@ -260,6 +260,7 @@ namespace vespera::platform {
         // convert the title to utf-16
         static_assert(sizeof(wchar_t) == sizeof(char16_t), "Expecting wide characters to be equivalent to utf16");
         auto wide_title = cc::utf8_to_utf16(desc.m_Title);
+        wide_title.push_back(u'\0'); // manual null-termination
 
         // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-createwindowexa
         auto hwnd = CreateWindowExW(

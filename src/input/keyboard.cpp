@@ -24,8 +24,10 @@ namespace vespera::input {
     }
 
     void KeyboardState::for_all_keys(KeyCallback callback) const {
-        for (std::underlying_type_t<e_Key> i = 0;
-            i < static_cast<std::underlying_type_t<e_Key>>(e_Key::count);
+        using KT = std::underlying_type_t<e_Key>;
+
+        for (KT i = 0;
+            i < static_cast<KT>(e_Key::count);
             ++i
         )
             callback(

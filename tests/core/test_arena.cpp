@@ -39,7 +39,7 @@ int main() {
 
     // capacity is measured in bytes for non-byte element types
     cc::vector<Foo> foo_buffer;
-    foo_buffer.reserve(256);
+    foo_buffer.resize_to_defaulted(256);
     auto arena2 = vespera::core::create_arena(foo_buffer);
 
     CC_ASSERT_ALWAYS(arena2.capacity() == foo_buffer.size() * sizeof(Foo), "capacity must be in bytes, not elements");
