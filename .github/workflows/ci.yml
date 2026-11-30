@@ -23,14 +23,22 @@ jobs:
         include:
           # The windows-2025 label is moving to the VS 2026 image; the toolset pin below copes with both.
           - { preset: win-clang,        os: windows-2025 }
-          - { preset: linux-clang-asan, os: ubuntu-26.04 }
+          # require_gpu: lavapipe is the GPU here, so a test that finds no usable Vulkan device
+          # fails instead of skipping (see VESPERA_REQUIRE_GPU in the M2 plan).
+          - { preset: linux-clang-asan, os: ubuntu-26.04,     require_gpu: 1 }
           # Native arm64, the way shaped-core tests it.
-          - { preset: linux-clang,      os: ubuntu-26.04-arm }
+          - { preset: linux-clang,      os: ubuntu-26.04-arm, require_gpu: 1 }
+
+    env:
+      VESPERA_REQUIRE_GPU: ${{ matrix.require_gpu }}
 
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+
+      # sc_add_shader_package runs its generator through uv at build time.
+      - uses: astral-sh/setup-uv@v6
 
       # shaped-core's ConfigureEnvironment expects a VS developer environment.
       # vcvars64 sets it up; its variables are exported to the later steps.
@@ -47,11 +55,51 @@ jobs:
           }
           if ($LASTEXITCODE) { throw "vcvars64 failed (is MSVC 14.44 installed?)" }
 
+      # The Vulkan SDK gives the build its headers and loader. The runner has no Vulkan driver,
+      # so GPU tests skip there (exit code 77). Version and SHA-256 are shaped-core's pin
+      # (extern/shaped-core/tools/vulkan-sdk.version); the install command is LunarG's unattended one.
+      - name: Cache Vulkan SDK (Windows)
+        if: runner.os == 'Windows'
+        id: vulkan-sdk-cache
+        uses: actions/cache@v4
+        with:
+          path: C:\VulkanSDK\1.4.363.1
+          key: vulkan-sdk-windows-1.4.363.1
+
+      - name: Install Vulkan SDK (Windows)
+        if: runner.os == 'Windows' && steps.vulkan-sdk-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $version = '1.4.363.1'
+          $installer = "$env:RUNNER_TEMP\vulkansdk.exe"
+          Invoke-WebRequest "https://sdk.lunarg.com/sdk/download/$version/windows/vulkansdk-windows-X64-$version.exe" -OutFile $installer
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne 'c02932bd9a968b22d404536108adaacac908c081cd6b0113f5bfefc523dd0a6a') { throw "Vulkan SDK installer SHA-256 mismatch: $hash" }
+          & $installer --root "C:\VulkanSDK\$version" --accept-licenses --default-answer --confirm-command install
+          if ($LASTEXITCODE) { throw "Vulkan SDK installer exited with $LASTEXITCODE" }
+
+      - name: Use Vulkan SDK (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "VULKAN_SDK=C:\VulkanSDK\1.4.363.1" >> $env:GITHUB_ENV
+          "C:\VulkanSDK\1.4.363.1\Bin" >> $env:GITHUB_PATH
+
+      # libvulkan-dev: headers and loader. mesa-vulkan-drivers: lavapipe, the software GPU the tests
+      # run on. vulkan-validationlayers: what debug builds enable. vulkan-tools: vulkaninfo.
       - name: Install tools (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build pkgconf libxcb1-dev xvfb
+          sudo apt-get install -y --no-install-recommends ninja-build pkgconf libxcb1-dev xvfb \
+            libvulkan-dev mesa-vulkan-drivers vulkan-validationlayers vulkan-tools
+
+      # Whether lavapipe meets sg's device floor (Vulkan 1.3, VK_EXT_descriptor_buffer).
+      - name: Vulkan device (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          vulkaninfo --summary
+          vulkaninfo 2>/dev/null | grep -E "VK_EXT_descriptor_buffer|VK_EXT_robustness2|VK_EXT_headless_surface" | sort -u || true
 
       - name: Tool versions
         shell: bash
@@ -59,6 +107,7 @@ jobs:
           cmake --version | head -1
           ninja --version
           if [ "$RUNNER_OS" = "Windows" ]; then clang-cl --version; else clang++-21 --version; fi
+          uv --version
 
       # shaped-core builds with Clang 21 on Linux; the runner ships it beside older ones.
       - name: Configure

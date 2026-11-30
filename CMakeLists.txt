@@ -53,8 +53,20 @@ if(PROJECT_IS_TOP_LEVEL)
             "extern/shaped-core is empty: the repository was cloned without its submodules.\n"
             "Run: git submodule update --init --recursive")
     endif()
-    set(SC_LIBRARIES "clean-core;typed-geometry")
+    #   shaped-rendering brings sg, the shader library, SGL and Dear ImGui
+    #   SC_BUILD_TOOLS   builds the `sgl` tool, which sc_add_shader_package runs at build time
+    #                    (EXCLUDE_FROM_ALL still keeps the other tools out of the build)
+    set(SC_LIBRARIES "clean-core;typed-geometry;shaped-rendering")
+    set(SC_BUILD_TOOLS ON)
     add_subdirectory(extern/shaped-core EXCLUDE_FROM_ALL SYSTEM)
+
+    # sg adds its Vulkan backend only when find_package(Vulkan) succeeds, and says so with a
+    # status message alone. Vespera renders through Vulkan, so a missing SDK stops here.
+    if(NOT TARGET shaped-graphics-vulkan)
+        message(FATAL_ERROR
+            "shaped-core built without its Vulkan backend: the Vulkan SDK (headers and loader) was not found.\n"
+            "Windows: install the LunarG Vulkan SDK. Linux: sudo apt install libvulkan-dev")
+    endif()
 
     # The engine: everything reusable across games lives in src/.
     add_library(vespera_engine)
@@ -73,7 +85,7 @@ if(PROJECT_IS_TOP_LEVEL)
 
     target_sources(vespera_engine PRIVATE ${VesperaEngineSources})
     target_include_directories(vespera_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_link_libraries(vespera_engine PUBLIC clean-core typed-geometry)
+    target_link_libraries(vespera_engine PUBLIC clean-core typed-geometry shaped-rendering shaped-graphics-vulkan)
 
     if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
         # xinput.lib is XInput 1.4, which ships with Windows 8 and later.
