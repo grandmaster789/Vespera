@@ -8,7 +8,7 @@ namespace vespera::input {
     // https://learn.microsoft.com/en-us/windows/win32/inputdev/about-keyboard-input#scan-codes (Scan 1 make table)
     // https://handmade.network/forums/t/2011-keyboard_inputs_-_scancodes,_raw_input,_text_input,_key_names
 
-    std::optional<e_Key> key_from_win32_scancode(std::uint16_t scancode, bool extended) {
+    cc::optional<e_Key> key_from_win32_scancode(std::uint16_t scancode, bool extended) {
         if (extended)
             scancode = 0xE000 | (scancode & 0xFF);
 
@@ -86,7 +86,7 @@ namespace vespera::input {
             case 0x000E: return e_Key::backspace;
 
         default:
-            return std::nullopt;
+            return {};
         }
     }
 }

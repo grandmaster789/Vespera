@@ -1,13 +1,12 @@
 #ifndef VESPERA_PLATFORM_WINDOW_H
 #define VESPERA_PLATFORM_WINDOW_H
 
-#include <expected>
-#include <memory>
-#include <string>
-#include <string_view>
 #include <cstdint>
 
-#include "typed-geometry/linalg/fwd.hh"
+#include <typed-geometry/linalg/fwd.hh>
+#include <clean-core/string/string.hh>
+#include <clean-core/memory/unique_ptr.hh>
+#include <clean-core/error/result.hh>
 
 namespace vespera::input {
     struct InputState;
@@ -15,9 +14,9 @@ namespace vespera::input {
 
 namespace vespera::platform {
     struct WindowDesc {
-        std::string_view m_Title  = "Vespera";
-        int              m_Width  = 1280;
-        int              m_Height = 720;
+        cc::string m_Title  = "Vespera";
+        int        m_Width  = 1280;
+        int        m_Height = 720;
     };
 
     struct NativeWindow {
@@ -29,14 +28,14 @@ namespace vespera::platform {
             linux_xcb
         } m_Discriminator = e_Discriminator::unknown;
 
-        void*         m_Hwnd          = nullptr; // Windows only HWND
-        void*         m_XcbConnection = nullptr; // Linux only
-        std::uint32_t m_XcbWindow     = 0;       // only used on Linux
+        void*    m_Hwnd          = nullptr; // Windows only HWND
+        void*    m_XcbConnection = nullptr; // Linux only
+        uint32_t m_XcbWindow     = 0;       // only used on Linux
     };
 
     class Window {
     public:
-        static std::expected<Window, std::string> create(const WindowDesc& desc);
+        static cc::result<Window> create(const WindowDesc& desc);
         ~Window();
 
         Window             (Window&&) noexcept;
@@ -52,8 +51,8 @@ namespace vespera::platform {
 
     private:
         struct Impl;
-        explicit Window(std::unique_ptr<Impl>&& impl);
-        std::unique_ptr<Impl> m_Impl;
+        explicit Window(cc::unique_ptr<Impl>&& impl);
+        cc::unique_ptr<Impl> m_Impl;
     };
 }
 

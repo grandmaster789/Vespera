@@ -6,9 +6,8 @@
 #include "platform/gamepad.h"
 #include "platform/windows/platform_windows.h"
 
-#include <optional>
-
-#include "clean-core/record/log.hh"
+#include <clean-core/record/log.hh>
+#include <clean-core/error/optional.hh>
 
 namespace vespera::platform {
     struct Gamepad::Impl {
@@ -16,7 +15,7 @@ namespace vespera::platform {
             GamepadState& state,
             double        now_secs
         ) {
-            if (!m_Slot) {
+            if (!m_Slot.has_value()) {
                 // poll for a gamepad, at most once a second
                 if (now_secs - m_LastAttempt >= 1.0) {
                     m_LastAttempt = now_secs;
@@ -35,11 +34,11 @@ namespace vespera::platform {
                 }
             }
 
-            if (m_Slot) {
-                if (XInputGetState(*m_Slot, &m_State) != ERROR_SUCCESS) {
-                    CC_LOG_INFO("Disconnected gamepad at slot {}", *m_Slot);
+            if (m_Slot.has_value()) {
+                if (XInputGetState(m_Slot.value(), &m_State) != ERROR_SUCCESS) {
+                    CC_LOG_INFO("Disconnected gamepad at slot {}", m_Slot.value());
                     state.disconnect();
-                    m_Slot.reset();
+                    m_Slot = {};
                     return;
                 }
 
@@ -90,13 +89,13 @@ namespace vespera::platform {
             }
         }
 
-        double             m_LastAttempt = -1.0; // set this to -1.0 so that we immediately poll on the first call
-        XINPUT_STATE       m_State = {};         // https://learn.microsoft.com/en-us/windows/win32/api/xinput/ns-xinput-xinput_state
-        std::optional<int> m_Slot;
+        double            m_LastAttempt = -1.0; // set this to -1.0 so that we immediately poll on the first call
+        XINPUT_STATE      m_State = {};         // https://learn.microsoft.com/en-us/windows/win32/api/xinput/ns-xinput-xinput_state
+        cc::optional<int> m_Slot;
     };
 
     Gamepad::Gamepad() {
-        m_Impl = std::make_unique<Impl>();
+        m_Impl = cc::make_unique<Impl>();
     }
 
     Gamepad::~Gamepad() = default;

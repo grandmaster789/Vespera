@@ -2,14 +2,15 @@
 
 #if VESPERA_PLATFORM == VESPERA_PLATFORM_WINDOWS
 
-#include <iterator>
-
 #include "platform_windows.h"
-#include "../window.h"
+#include "platform/platform_error.h"
 #include "input/input.h"
 #include "input_keyboard_win32.h"
-#include "platform/platform_error.h"
-#include "typed-geometry/linalg/vec.hh"
+#include "../window.h"
+
+#include <clean-core/error/result.hh>
+#include <clean-core/string/conversion.hh>
+#include <typed-geometry/linalg/vec.hh>
 
 namespace vespera::platform {
     struct Window::Impl {
@@ -124,11 +125,11 @@ namespace vespera::platform {
                 !!((lp >> 24) & 1)
             );
 
-            if (key) {
+            if (key.has_value()) {
                 if (is_down)
-                    m_InputState->m_Keyboard[*key].press();
+                    m_InputState->m_Keyboard[key.value()].press();
                 else
-                    m_InputState->m_Keyboard[*key].release();
+                    m_InputState->m_Keyboard[key.value()].release();
             }
         }
 
@@ -206,7 +207,7 @@ namespace vespera::platform {
         input::InputState* m_InputState     = nullptr;
     };
 
-    std::expected<Window, std::string> Window::create(const WindowDesc& desc) {
+    cc::result<Window> Window::create(const WindowDesc& desc) {
         HMODULE instance = GetModuleHandleW(nullptr);
 
         static constexpr wchar_t k_window_class_name[] = L"Vespera Window Class";
@@ -230,7 +231,7 @@ namespace vespera::platform {
             wc.lpszClassName = k_window_class_name;
 
             if (RegisterClassExW(&wc) == 0)
-                return std::unexpected(std::string(last_os_error_message()));
+                return cc::error(last_os_error_message());
 
             is_registered = true;
         }
@@ -254,35 +255,30 @@ namespace vespera::platform {
             GetDpiForSystem() // initially start with systemwide DPI
         );
 
-        auto result = std::make_unique<Impl>();
+        auto result = cc::make_unique<Impl>();
 
-        // some twiddling to convert the title to a wide string
-        // NOTE this only works for ascii characters
-        std::wstring title;
-        std::copy(
-            desc.m_Title.begin(),
-            desc.m_Title.end(),
-            std::back_inserter(title)
-        );
+        // convert the title to utf-16
+        static_assert(sizeof(wchar_t) == sizeof(char16_t), "Expecting wide characters to be equivalent to utf16");
+        auto wide_title = cc::utf8_to_utf16(desc.m_Title);
 
         // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-createwindowexa
         auto hwnd = CreateWindowExW(
-            0,                        // dwExStyle
-            k_window_class_name,      // lpClassName
-            title.data(),             // lpWindowName
-            style,                    // dwStyle
-            0,                        // X (top left corner)
-            0,                        // Y (top left corner)
-            rect.right - rect.left,   // nWidth
-            rect.bottom - rect.top,   // nHeight
-            nullptr,                  // hWndParent
-            nullptr,                  // hMenu
-            instance,                 // hInstance
-            result.get()              // lpParam
+            0,                                            // dwExStyle
+            k_window_class_name,                          // lpClassName
+            reinterpret_cast<LPCWSTR>(wide_title.data()), // lpWindowName
+            style,                                        // dwStyle
+            0,                                            // X (top left corner)
+            0,                                            // Y (top left corner)
+            rect.right - rect.left,                       // nWidth
+            rect.bottom - rect.top,                       // nHeight
+            nullptr,                                      // hWndParent
+            nullptr,                                      // hMenu
+            instance,                                     // hInstance
+            result.get()                                  // lpParam
         );
 
         if (!hwnd)
-            return std::unexpected(std::string(last_os_error_message()));
+            return cc::error(last_os_error_message());
 
         // see if the initial guess was correct
         auto actual_dpi = GetDpiForWindow(hwnd);
@@ -321,7 +317,7 @@ namespace vespera::platform {
         return Window(std::move(result));
     }
 
-    Window::Window(std::unique_ptr<Impl>&& impl):
+    Window::Window(cc::unique_ptr<Impl>&& impl):
         m_Impl(std::move(impl))
     {
     }

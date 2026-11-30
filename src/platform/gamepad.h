@@ -1,7 +1,7 @@
 #ifndef VESPERA_PLATFORM_GAMEPAD_H
 #define VESPERA_PLATFORM_GAMEPAD_H
 
-#include <memory>
+#include <clean-core/memory/unique_ptr.hh>
 
 namespace vespera::input {
     struct GamepadState;
@@ -26,7 +26,7 @@ namespace vespera::platform {
 
     private:
         struct Impl;
-        std::unique_ptr<Impl> m_Impl;
+        cc::unique_ptr<Impl> m_Impl;
     };
 }
 

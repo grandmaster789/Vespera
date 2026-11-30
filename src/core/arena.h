@@ -2,8 +2,9 @@
 #define VESPERA_CORE_ARENA_H
 
 #include <cstddef>
-#include <span>
 #include <type_traits>
+
+#include <clean-core/container/span.hh>
 
 namespace vespera::core {
     // Bump allocator over a caller-owned buffer. The arena does not own the
@@ -11,7 +12,7 @@ namespace vespera::core {
     // Construct from any contiguous container with create_arena(buffer).
     class Arena {
     public:
-        explicit Arena(std::span<std::byte> buffer) noexcept;
+        explicit Arena(cc::span<std::byte> buffer) noexcept;
 
         Arena(const Arena&) = delete;
         Arena& operator=(const Arena&) = delete;
@@ -39,7 +40,7 @@ namespace vespera::core {
         requires
             std::is_default_constructible_v<T> &&
             std::is_trivially_destructible_v<T>
-        std::span<T> create_array(std::size_t count);
+        cc::span<T> create_array(std::size_t count);
 
     private:
         std::byte* m_Begin   = nullptr;
@@ -49,9 +50,15 @@ namespace vespera::core {
 
     // Takes an lvalue so temporaries can't be used as backing storage.
     template <typename t_Buffer>
-    requires requires (t_Buffer& b) { std::as_writable_bytes(std::span(b)); }
+    requires requires (t_Buffer& b) {
+        cc::as_mutable_bytes(cc::span(b));
+    }
     Arena create_arena(t_Buffer& buffer) noexcept {
-        return Arena(std::as_writable_bytes(std::span(buffer)));
+        return Arena(
+            cc::as_mutable_bytes(
+                cc::span(buffer)
+            )
+        );
     }
 }
 

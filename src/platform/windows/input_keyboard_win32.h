@@ -5,13 +5,13 @@
 
 #if VESPERA_PLATFORM == VESPERA_PLATFORM_WINDOWS
 
-#include <optional>
-
 #include "input/keyboard.h"
+
+#include <clean-core/error/optional.hh>
 
 namespace vespera::input {
     // keys outside e_Key yield nullopt
-    std::optional<e_Key> key_from_win32_scancode(std::uint16_t scancode, bool extended);
+    cc::optional<e_Key> key_from_win32_scancode(std::uint16_t scancode, bool extended);
 }
 
 #endif

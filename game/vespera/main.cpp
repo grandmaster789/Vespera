@@ -88,22 +88,24 @@ int main(int argc, char* argv[]) {
     constexpr double k_sim_step_secs = 1.0 / 120.0; // aim for 120 fps (placeholder)
 
     WindowDesc desc;
-    auto window = Window::create(desc);
+    auto window_create_result = Window::create(desc);
     InputState input;
     Gamepad    gamepad;
     FixedStep  stepper(k_sim_step_secs);
 
-    if (!window) {
-        CC_LOG_ERROR("Failed to create window: {}", window.error());
+    if (!window_create_result.has_value()) {
+        CC_LOG_ERROR("Failed to create window: {}", window_create_result.error());
         return 1;
     }
 
-    auto client_size = window->client_size();
+    auto window = std::move(window_create_result.value());
+
+    auto client_size = window.client_size();
     CC_LOG_INFO("Window created: {}x{}", client_size[0], client_size[1]);
 
     auto game_step = [&window](const InputState& input) {
         if (input.m_Keyboard[e_Key::escape].m_Pressed)
-            window->close();
+            window.close();
 
         // go through the full input state and report presses, releases, axes and triggers
         // NOTE this is very temporary, because it really spams messages across the console
@@ -165,10 +167,10 @@ int main(int argc, char* argv[]) {
     // this is temporary - in milestone 2 we'll pace the loop using vsync instead
     cc::scoped_scheduler_tick ticker; // makes the os scheduler tick at a finer resolution
 
-    while (!window->close_requested()) {
+    while (!window.close_requested()) {
         double now = cc::current_time_steady_secs();
 
-        window->poll_events(input);
+        window.poll_events(input);
         gamepad.poll(input.m_Gamepad, now);
 
         int num_steps = stepper.advance(now - previous);

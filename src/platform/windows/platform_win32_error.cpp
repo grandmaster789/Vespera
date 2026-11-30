@@ -3,14 +3,15 @@
 #if VESPERA_PLATFORM == VESPERA_PLATFORM_WINDOWS
 
 #include <cstdint>
-#include <string_view>
 
 #include "platform_windows.h"
+
+#include <clean-core/string/string_view.hh>
 
 namespace {
     // FormatMessage output lives in a small ring of thread-local buffers
     // so the returned view stays valid across a few consecutive calls on the same thread.
-    std::string_view os_error_message(int32_t code) {
+    cc::string_view os_error_message(int32_t code) {
         thread_local char     buffers[4][256] = {};
         thread_local unsigned next            = 0;
 
@@ -43,12 +44,12 @@ namespace {
         if (n == 0)
             return "unknown win32 error";
 
-        return { buf, n };
+        return cc::string_view { buf, n };
     }
 }
 
 namespace vespera::platform {
-    [[nodiscard]] std::string_view last_os_error_message() noexcept {
+    [[nodiscard]] cc::string_view last_os_error_message() noexcept {
         return os_error_message(GetLastError());
     }
 }

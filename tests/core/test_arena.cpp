@@ -1,10 +1,11 @@
 #include <core/arena.h>
-#include "clean-core/common/assert.hh"
 
-#include <array>
+#include <clean-core/common/assert.hh>
+#include <clean-core/container/fixed_array.hh>
+#include <clean-core/container/vector.hh>
+#include <clean-core/container/span.hh>
+
 #include <cstdint>
-#include <span>
-#include <vector>
 
 using vespera::core::Arena;
 
@@ -23,7 +24,7 @@ struct alignas(16) Aligned16 {
 
 int main() {
     // create<T> constructs a usable object
-    std::array<unsigned char, 1024> buffer = {};
+    cc::fixed_array<unsigned char, 1024> buffer = {};
     auto arena = vespera::core::create_arena(buffer);
 
     CC_ASSERT_ALWAYS(arena.capacity() == sizeof(buffer), "capacity must equal buffer size in bytes");
@@ -37,7 +38,8 @@ int main() {
     CC_ASSERT_ALWAYS(foo->f == 2.718f, "Expected f == 2.718");
 
     // capacity is measured in bytes for non-byte element types
-    std::vector<Foo> foo_buffer(256);
+    cc::vector<Foo> foo_buffer;
+    foo_buffer.reserve(256);
     auto arena2 = vespera::core::create_arena(foo_buffer);
 
     CC_ASSERT_ALWAYS(arena2.capacity() == foo_buffer.size() * sizeof(Foo), "capacity must be in bytes, not elements");

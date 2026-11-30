@@ -6,7 +6,7 @@
 #include "clean-core/common/assert.hh"
 
 namespace vespera::core {
-    Arena::Arena(std::span<std::byte> buffer) noexcept:
+    Arena::Arena(cc::span<std::byte> buffer) noexcept:
         m_Begin  (buffer.data()),
         m_End    (buffer.data() + buffer.size()),
         m_Current(buffer.data())
