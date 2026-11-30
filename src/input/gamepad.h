@@ -5,6 +5,7 @@
 #include <array>
 
 #include "typed-geometry/linalg/vec.hh"
+#include <clean-core/string/formatter.hh>
 
 #include "button.h"
 
@@ -67,5 +68,19 @@ namespace vespera::input {
         ButtonList m_Buttons;
     };
 }
+
+template <>
+struct cc::custom::formatter<vespera::input::e_GamepadButton> {
+    static consteval void validate(string_view spec) {
+        if (!spec.empty())
+            throw "e_GamepadButton takes no format spec";
+    }
+
+    static void format(
+        format_sink                     out,
+        string_view                     spec,
+        vespera::input::e_GamepadButton gb
+    );
+};
 
 #endif

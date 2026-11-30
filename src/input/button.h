@@ -21,10 +21,6 @@ namespace vespera::input {
         bool m_Down     = false;
         bool m_Pressed  = false;
         bool m_Released = false;
-
-        // NOTE this is not great, but it's simple and works for now
-        std::function<void()> m_OnPress;
-        std::function<void()> m_OnRelease;
     };
 }
 

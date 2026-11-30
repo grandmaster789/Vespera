@@ -32,4 +32,30 @@ namespace vespera::input {
     const ButtonState& MouseState::operator[](e_MouseButton button) const {
         return m_ButtonStates[static_cast<std::size_t>(button)];
     }
+
+    void MouseState::for_all_buttons(const MouseButtonCallback& callback) const {
+        for (std::underlying_type_t<e_MouseButton> i = 0;
+            i < static_cast<std::underlying_type_t<e_MouseButton>>(e_MouseButton::count);
+            ++i
+        )
+            callback(
+                static_cast<e_MouseButton>(i),
+                m_ButtonStates[i]
+            );
+    }
+}
+
+void cc::custom::formatter<vespera::input::e_MouseButton>::format(
+    format_sink                   out,
+    string_view                   /*spec*/,
+    vespera::input::e_MouseButton button
+) {
+    using vespera::input::e_MouseButton;
+
+    switch (button) {
+    case e_MouseButton::left:   out.put("<Left mouse button>");   break;
+    case e_MouseButton::right:  out.put("<Right mouse button>");  break;
+    case e_MouseButton::middle: out.put("<Middle mouse button>"); break;
+    case e_MouseButton::count:  out.put("<Mouse button count>");  break;
+    }
 }

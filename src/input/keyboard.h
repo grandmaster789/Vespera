@@ -24,16 +24,15 @@ namespace vespera::input {
 
     struct KeyboardState {
         using KeyList = std::array<ButtonState, static_cast<std::size_t>(e_Key::count)>;
+        using KeyCallback = std::function<void(e_Key, const ButtonState&)>;
 
         void clear_all_edges();
         void release_all();
 
-        // NOTE this is not the most efficient way to do this, but it's simple and works
-        void set_press_callback  (const std::function<void(e_Key)>& callback);
-        void set_release_callback(const std::function<void(e_Key)>& callback);
-
         [[nodiscard]]       ButtonState& operator[](e_Key k);
         [[nodiscard]] const ButtonState& operator[](e_Key k) const;
+
+        void for_all_keys(const KeyCallback& callback) const;
 
         KeyList m_Keys;
     };

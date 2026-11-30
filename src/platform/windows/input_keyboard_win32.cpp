@@ -83,6 +83,7 @@ namespace vespera::input {
             case 0x0039: return e_Key::space;
             case 0x001C: return e_Key::enter;
             case 0x000F: return e_Key::tab;
+            case 0x000E: return e_Key::backspace;
 
         default:
             return std::nullopt;

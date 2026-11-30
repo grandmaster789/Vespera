@@ -19,27 +19,14 @@ namespace vespera::input {
         return m_Keys[static_cast<std::size_t>(k)];
     }
 
-    void KeyboardState::set_press_callback(const std::function<void(e_Key)>& callback) {
+    void KeyboardState::for_all_keys(const KeyCallback& callback) const {
         for (std::underlying_type_t<e_Key> i = 0;
             i < static_cast<std::underlying_type_t<e_Key>>(e_Key::count);
             ++i
         )
-            m_Keys[i].set_press_callback(
-                [callback, key = static_cast<e_Key>(i)] {
-                    callback(key);
-                }
-            );
-    }
-
-    void KeyboardState::set_release_callback(const std::function<void(e_Key)>& callback) {
-        for (std::underlying_type_t<e_Key> i = 0;
-            i < static_cast<std::underlying_type_t<e_Key>>(e_Key::count);
-            ++i
-        )
-            m_Keys[i].set_release_callback(
-                [callback, key = static_cast<e_Key>(i)] {
-                    callback(key);
-                }
+            callback(
+                static_cast<e_Key>(i),
+                m_Keys[i]
             );
     }
 }
@@ -124,7 +111,7 @@ void cc::custom::formatter<vespera::input::e_Key>::format(
     case e_Key::tab:       out.put("<tab>");       break;
     case e_Key::backspace: out.put("<backspace>"); break;
 
-    case e_Key::count: out.put("<count>"); break;
+    case e_Key::count: out.put("<Keyboard key count>"); break;
     }
 
     // intentionally skipped a 'default' case so when we add keys we'd be notified

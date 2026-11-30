@@ -6,6 +6,7 @@
 
 #include <typed-geometry/linalg/vec.hh>
 #include <typed-geometry/linalg/pos.hh>
+#include <clean-core/string/formatter.hh>
 
 #include "button.h"
 
@@ -19,6 +20,7 @@ namespace vespera::input {
 
     struct MouseState {
         using MouseButtonList = std::array<ButtonState, static_cast<std::size_t>(e_MouseButton::count)>;
+        using MouseButtonCallback = std::function<void(e_MouseButton, const ButtonState&)>;
 
         void clear_deltas();
         void clear_edges();
@@ -29,6 +31,8 @@ namespace vespera::input {
         [[nodiscard]]       ButtonState& operator[](e_MouseButton button);
         [[nodiscard]] const ButtonState& operator[](e_MouseButton button) const;
 
+        void for_all_buttons(const MouseButtonCallback& callback) const;
+
         tg::pos2i m_Position;       // client pixels, origin is top-left
         tg::vec2i m_Delta;          // summed since last end_step
         float     m_WheelDelta = 0; // notches, summed since last end_step
@@ -36,5 +40,19 @@ namespace vespera::input {
         MouseButtonList m_ButtonStates;
     };
 }
+
+template <>
+struct cc::custom::formatter<vespera::input::e_MouseButton> {
+    static consteval void validate(string_view spec) {
+        if (!spec.empty())
+            throw "e_MouseButton takes no format spec";
+    }
+
+    static void format(
+        format_sink                   out,
+        string_view                   spec,
+        vespera::input::e_MouseButton mb
+    );
+};
 
 #endif

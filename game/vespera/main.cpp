@@ -55,7 +55,10 @@ int main(int argc, char* argv[]) {
     using vespera::platform::Window;
     using vespera::platform::Gamepad;
     using vespera::input::InputState;
+    using vespera::input::ButtonState;
     using vespera::input::e_Key;
+    using vespera::input::e_MouseButton;
+    using vespera::input::e_GamepadButton;
 
     Engine engine;
 
@@ -94,34 +97,66 @@ int main(int argc, char* argv[]) {
     auto client_size = window->client_size();
     CC_LOG_INFO("Window created: {}x{}", client_size[0], client_size[1]);
 
-    input.m_Keyboard.set_press_callback  ([](e_Key k) { CC_LOG_DEBUG("Key pressed: {}", k); });
-    input.m_Keyboard.set_release_callback([](e_Key k) { CC_LOG_DEBUG("Key released: {}", k); });
-
     auto game_step = [&window](const InputState& input) {
         if (input.m_Keyboard[e_Key::escape].m_Pressed)
             window->close();
+
+        // go through the full input state and report presses, releases, axes and triggers
+        const auto& keys = input.m_Keyboard;
+        const auto& mouse = input.m_Mouse;
+
+        keys.for_all_keys([](e_Key k, const ButtonState& state) {
+            if (state.m_Pressed)
+                CC_LOG_DEBUG("Key pressed: {}", k);
+            if (state.m_Released)
+                CC_LOG_DEBUG("Key released: {}", k);
+        });
+
+        mouse.for_all_buttons([](e_MouseButton b, const ButtonState& state) {
+            if (state.m_Pressed)
+                CC_LOG_DEBUG("Mouse button pressed: {}", b);
+            if (state.m_Released)
+                CC_LOG_DEBUG("Mouse button released: {}", b);
+        });
+
+        // prevent spammy output by only reporting mouse positions when the mouse moves
+        if (
+            mouse.m_Delta[0] != 0.0 ||
+            mouse.m_Delta[1] != 0.0
+        ) {
+            CC_LOG_DEBUG("Mouse position: ({}, {})", mouse.m_Position[0], mouse.m_Position[1]);
+            CC_LOG_DEBUG("Mouse delta: ({}, {})",    mouse.m_Delta[0],    mouse.m_Delta[1]);
+
+        }
+
+        if (mouse.m_WheelDelta != 0.0)
+            CC_LOG_DEBUG("Mouse wheel: {}", mouse.m_WheelDelta);
     };
 
-    double start_time = cc::current_time_steady_secs();
+    double previous = cc::current_time_steady_secs();
 
-    while (
-        !window->close_requested() &&
-        (!exit_after_steps || (*exit_after_steps)-- > 0)
-    ) {
-        double now = cc::current_time_steady_secs() - start_time;
+    // this is temporary - in milestone 2 we'll pace the loop using vsync instead
+    cc::scoped_scheduler_tick ticker; // makes the os scheduler tick at a finer resolution
+
+    while (!window->close_requested()) {
+        double now = cc::current_time_steady_secs();
 
         window->poll_events(input);
         gamepad.poll(input.m_Gamepad, now);
 
-        int num_steps = stepper.advance(now);
+        int num_steps = stepper.advance(now - previous);
 
         for (int i = 0; i < num_steps; ++i) {
             game_step(input);
 
-            cc::this_thread_sleep_secs(k_sim_step_secs * (1.0 - stepper.alpha()));
+            input.end_step();
+
+            if (exit_after_steps && (*exit_after_steps)-- < 0)
+                return 0;
         }
 
-        input.end_step();
+        previous = now;
+        cc::this_thread_sleep_secs(k_sim_step_secs * (1.0 - stepper.alpha()));
     }
 
     return 0;

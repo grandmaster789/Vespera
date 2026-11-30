@@ -92,3 +92,32 @@ namespace vespera::input {
         return (stick / len) * new_len;
     }
 }
+
+void cc::custom::formatter<vespera::input::e_GamepadButton>::format(
+    format_sink                     out,
+    string_view                     /*spec*/,
+    vespera::input::e_GamepadButton button
+) {
+    using vespera::input::e_GamepadButton;
+
+    switch (button) {
+        case e_GamepadButton::a: out.put("<Gamepad A>"); break;
+        case e_GamepadButton::b: out.put("<Gamepad B>"); break;
+        case e_GamepadButton::x: out.put("<Gamepad X>"); break;
+        case e_GamepadButton::y: out.put("<Gamepad Y>"); break;
+
+        case e_GamepadButton::left_shoulder:  out.put("<Gamepad Left Shoulder>");    break;
+        case e_GamepadButton::right_shoulder: out.put("<Gamepad Right Shoulder>");   break;
+        case e_GamepadButton::back:           out.put("<Gamepad Back>");             break;
+        case e_GamepadButton::start:          out.put("<Gamepad Start>");            break;
+        case e_GamepadButton::left_thumb:     out.put("<Gamepad Left Thumbstick>");  break;
+        case e_GamepadButton::right_thumb:    out.put("<Gamepad Right Thumbstick>"); break;
+
+        case e_GamepadButton::dpad_up:    out.put("<Gamepad dpad up>");    break;
+        case e_GamepadButton::dpad_down:  out.put("<Gamepad dpad down>");  break;
+        case e_GamepadButton::dpad_left:  out.put("<Gamepad dpad left>");  break;
+        case e_GamepadButton::dpad_right: out.put("<Gamepad dpad right>"); break;
+
+        case e_GamepadButton::count:  out.put("<Mouse button count>");  break;
+    }
+}
