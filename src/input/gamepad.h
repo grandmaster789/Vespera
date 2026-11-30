@@ -22,7 +22,8 @@ namespace vespera::input {
     };
 
     struct GamepadState {
-        using ButtonList = std::array<ButtonState, static_cast<std::size_t>(e_GamepadButton::count)>;
+        using ButtonList     = std::array<ButtonState, static_cast<std::size_t>(e_GamepadButton::count)>;
+        using ButtonCallback = std::function<void(e_GamepadButton, const ButtonState&)>;
 
         void connect();
         void disconnect();
@@ -53,6 +54,8 @@ namespace vespera::input {
             tg::vec2f stick,
             float deadzone
         );
+
+        void for_all_buttons(const ButtonCallback& callback) const;
 
         // XInput's documented values, also used on linux
         static constexpr float k_LeftStickDeadzone  = 7'849.0f / 32'767.0f;

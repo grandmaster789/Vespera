@@ -91,6 +91,17 @@ namespace vespera::input {
 
         return (stick / len) * new_len;
     }
+
+    void GamepadState::for_all_buttons(const ButtonCallback& callback) const {
+        using UT = std::underlying_type_t<e_GamepadButton>;
+
+        for (UT i = 0;
+            i < static_cast<UT>(e_GamepadButton::count);
+            ++i
+        ) {
+            callback(static_cast<e_GamepadButton>(i), m_Buttons[i]);
+        }
+    }
 }
 
 void cc::custom::formatter<vespera::input::e_GamepadButton>::format(

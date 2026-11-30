@@ -102,8 +102,9 @@ int main(int argc, char* argv[]) {
             window->close();
 
         // go through the full input state and report presses, releases, axes and triggers
-        const auto& keys = input.m_Keyboard;
-        const auto& mouse = input.m_Mouse;
+        const auto& keys    = input.m_Keyboard;
+        const auto& mouse   = input.m_Mouse;
+        const auto& gamepad = input.m_Gamepad;
 
         keys.for_all_keys([](e_Key k, const ButtonState& state) {
             if (state.m_Pressed)
@@ -131,6 +132,26 @@ int main(int argc, char* argv[]) {
 
         if (mouse.m_WheelDelta != 0.0)
             CC_LOG_DEBUG("Mouse wheel: {}", mouse.m_WheelDelta);
+
+        // only report gamepad if it's connected
+        if (gamepad.m_Connected) {
+            gamepad.for_all_buttons([](e_GamepadButton b, const ButtonState& state) {
+                if (state.m_Pressed)
+                    CC_LOG_DEBUG("Gamepad button pressed: {}", b);
+                if (state.m_Released)
+                    CC_LOG_DEBUG("Gamepad button released: {}", b);
+            });
+
+            // prevent spammy output by only reporting axes that are out of the deadzone
+            if (gamepad.m_LeftStick != tg::vec2f::zero)
+                CC_LOG_DEBUG("Gamepad left stick: ({}, {})", gamepad.m_LeftStick[0], gamepad.m_LeftStick[1]);
+            if (gamepad.m_RightStick != tg::vec2f::zero)
+                CC_LOG_DEBUG("Gamepad right stick: ({}, {})", gamepad.m_RightStick[0], gamepad.m_RightStick[1]);
+            if (gamepad.m_LeftTrigger > 0.0)
+                CC_LOG_DEBUG("Gamepad left trigger: {}", gamepad.m_LeftTrigger);
+            if (gamepad.m_RightTrigger > 0.0)
+                CC_LOG_DEBUG("Gamepad right trigger: {}", gamepad.m_RightTrigger);
+        }
     };
 
     double previous = cc::current_time_steady_secs();
