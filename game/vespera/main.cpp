@@ -5,13 +5,15 @@
 #include <expected>
 
 #include "core/engine.h"
+#include "core/fixed_step.h"
 #include "platform/window.h"
 #include "platform/gamepad.h"
+#include "input/input.h"
+
 #include "clean-core/record/log.hh"
 #include "clean-core/record/domain.hh"
 #include "clean-core/thread/thread.hh"
-#include "core/fixed_step.h"
-#include "input/input.h"
+#include "clean-core/common/time.hh"
 
 std::expected<std::optional<int>, std::string> parse_arg_exit_after_steps(
     int argc,
@@ -71,14 +73,16 @@ int main(int argc, char* argv[]) {
     // NOTE not super clean, but this will work while we only have a single
     //      commandline flag with a positional argument directly after it
     for (int i = 0; i < argc; ++i) {
-        auto parse_result = parse_arg_exit_after_steps(argc, argv, i);
+        if (!exit_after_steps) {
+            auto parse_result = parse_arg_exit_after_steps(argc, argv, i);
 
-        if (!parse_result.has_value()) {
-            CC_LOG_ERROR("{}", parse_result.error());
-            return 2;
+            if (!parse_result.has_value()) {
+                CC_LOG_ERROR("{}", parse_result.error());
+                return 2;
+            }
+
+            exit_after_steps = parse_result.value();
         }
-
-        exit_after_steps = parse_result.value();
     }
 
     constexpr double k_sim_step_secs = 1.0 / 120.0; // aim for 120 fps (placeholder)
@@ -102,6 +106,8 @@ int main(int argc, char* argv[]) {
             window->close();
 
         // go through the full input state and report presses, releases, axes and triggers
+        // NOTE this is very temporary, because it really spams messages across the console
+        //      it's still useful for hand-checking the input handling stack
         const auto& keys    = input.m_Keyboard;
         const auto& mouse   = input.m_Mouse;
         const auto& gamepad = input.m_Gamepad;
@@ -168,12 +174,17 @@ int main(int argc, char* argv[]) {
         int num_steps = stepper.advance(now - previous);
 
         for (int i = 0; i < num_steps; ++i) {
+            if (exit_after_steps) {
+                (*exit_after_steps)--;
+                CC_LOG_DEBUG("Exiting after {} steps", *exit_after_steps);
+
+                if (*exit_after_steps <= 0)
+                    return 0;
+            }
+
             game_step(input);
 
             input.end_step();
-
-            if (exit_after_steps && (*exit_after_steps)-- < 0)
-                return 0;
         }
 
         previous = now;
