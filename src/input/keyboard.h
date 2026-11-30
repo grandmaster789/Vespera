@@ -23,7 +23,7 @@ namespace vespera::input {
     };
 
     struct KeyboardState {
-        using KeyList     = cc::fixed_array<ButtonState, static_cast<std::size_t>(e_Key::count)>;
+        using KeyList     = cc::fixed_array<ButtonState, static_cast<size_t>(e_Key::count)>;
         using KeyCallback = cc::function_ref<void(e_Key, const ButtonState&)>;
 
         void clear_all_edges();

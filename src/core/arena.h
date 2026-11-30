@@ -22,13 +22,13 @@ namespace vespera::core {
 
         // returns nullptr if the allocation fails
         std::byte* try_allocate(
-            std::size_t num_bytes,
-            std::size_t alignment = std::size_t{alignof(std::max_align_t)}
+            size_t num_bytes,
+            size_t alignment = size_t{ alignof(std::max_align_t) }
         ) noexcept;
 
         void reset() noexcept;
-        [[nodiscard]] std::size_t capacity() const noexcept;
-        [[nodiscard]] std::size_t bytes_available() const noexcept;
+        [[nodiscard]] size_t capacity() const noexcept;
+        [[nodiscard]] size_t bytes_available() const noexcept;
 
         template <typename T, typename... Args>
         requires
@@ -40,7 +40,7 @@ namespace vespera::core {
         requires
             std::is_default_constructible_v<T> &&
             std::is_trivially_destructible_v<T>
-        cc::span<T> create_array(std::size_t count);
+        cc::span<T> create_array(size_t count);
 
     private:
         std::byte* m_Begin   = nullptr;

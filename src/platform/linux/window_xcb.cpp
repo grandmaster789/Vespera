@@ -14,10 +14,11 @@
 #include <typed-geometry/linalg/vec.hh>
 #include <clean-core/error/result.hh>
 #include <clean-core/container/ringbuffer.hh>
+#include <clean-core/string/string.hh>
 
 namespace vespera::platform {
     namespace {
-        std::string connection_error_message(int error) {
+        cc::string connection_error_message(int error) {
             switch (error) {
             case XCB_CONN_ERROR:                   return "could not connect to the X display (check DISPLAY and X authorization)";
             case XCB_CONN_CLOSED_EXT_NOTSUPPORTED: return "the X connection was closed because an extension is not supported";
@@ -27,24 +28,24 @@ namespace vespera::platform {
             case XCB_CONN_CLOSED_INVALID_SCREEN:   return "the X connection was closed because the selected screen is invalid";
             case XCB_CONN_CLOSED_FDPASSING_FAILED: return "the X connection was closed because file-descriptor passing failed";
             default:
-                return "unknown X connection error " + std::to_string(error);
+                return "unknown X connection error " + cc::to_string(error);
             }
         }
 
-        std::string request_error_message(const xcb_generic_error_t* error) {
-            return "XCB request failed with error code " + std::to_string(error->error_code);
+        cc::string request_error_message(const xcb_generic_error_t* error) {
+            return "XCB request failed with error code " + cc::to_string(error->error_code);
         }
 
         cc::result<xcb_atom_t> intern_atom(
             xcb_connection_t* connection,
-            std::string_view name
+            cc::string_view   name
         ) {
             // Map a property name to the numeric atom used by the X server.
             // https://xcb.freedesktop.org/manual/group__XCB____API.html#ga5c9806a2cfa188c38ed35bff51c60410
             auto cookie = xcb_intern_atom(
                 connection,
                 0,
-                static_cast<std::uint16_t>(name.size()),
+                static_cast<uint16_t>(name.size()),
                 name.data()
             );
 
@@ -55,7 +56,7 @@ namespace vespera::platform {
                 return cc::error("failed to intern X atom '" + cc::string(name) + "'");
 
             auto atom = reply->atom;
-            std::free(reply);
+            free(reply);
 
             if (atom == XCB_ATOM_NONE)
                 return cc::error("X atom '" + cc::string(name) + "' does not exist");
@@ -67,7 +68,7 @@ namespace vespera::platform {
     struct Window::Impl {
         ~Impl() {
             for (auto* event : m_PendingEvents)
-                std::free(event);
+                free(event);
 
             // Destroy the native X window.
             // https://xcb.freedesktop.org/manual/group__XCB____API.html#gab97f732d0d420de2e2c30b0af1751561
@@ -105,7 +106,7 @@ namespace vespera::platform {
             while (auto* event = next_event()) {
                 // A zero response type is an asynchronous X protocol error
                 if (event->response_type != 0) {
-                    const auto type = static_cast<std::uint8_t>(event->response_type & 0x7F);
+                    const auto type = static_cast<uint8_t>(event->response_type & 0x7F);
 
                     if (type == XCB_KEY_RELEASE) {
                         const auto* release = reinterpret_cast<const xcb_key_release_event_t*>(event);
@@ -121,8 +122,8 @@ namespace vespera::platform {
                         {
                             (void)m_PendingEvents.pop_front(); // intentionally drop the event
 
-                            std::free(next);
-                            std::free(event);
+                            free(next);
+                            free(event);
 
                             continue;
                         }
@@ -134,7 +135,7 @@ namespace vespera::platform {
                     }
                 }
 
-                std::free(event);
+                free(event);
             }
 
             // Check whether the connection has shut down because of a fatal error.
@@ -143,7 +144,7 @@ namespace vespera::platform {
                 m_CloseRequested = true;
         }
 
-        void handle(std::uint8_t type, const xcb_generic_event_t* event) {
+        void handle(uint8_t type, const xcb_generic_event_t* event) {
             using input::e_MouseButton;
 
             switch (type) {
@@ -285,7 +286,7 @@ namespace vespera::platform {
                 return;
 
             // Core X11 keycodes on the evdev/XKB keyboard map are evdev codes + 8.
-            auto key = input::key_from_evdev_code(static_cast<std::uint16_t>(event->detail - 8));
+            auto key = input::key_from_evdev_code(static_cast<uint16_t>(event->detail - 8));
             if (!key.has_value())
                 return;
 
@@ -411,7 +412,7 @@ namespace vespera::platform {
         if (result->m_Window == XCB_WINDOW_NONE)
             return cc::error("failed to allocate an X window id");
 
-        constexpr std::uint32_t event_mask =
+        constexpr uint32_t event_mask =
             XCB_EVENT_MASK_KEY_PRESS        |
             XCB_EVENT_MASK_KEY_RELEASE      |
             XCB_EVENT_MASK_BUTTON_PRESS     |
@@ -424,7 +425,7 @@ namespace vespera::platform {
         // X11 establishes an implicit pointer grab on the first button press
         // and releases it when the last button is released, matching
         // SetCapture on Win32.
-        const std::uint32_t values[] = {
+        const uint32_t values[] = {
             screen->black_pixel,
             screen->black_pixel,
             event_mask
@@ -439,8 +440,8 @@ namespace vespera::platform {
             screen->root,
             0,
             0,
-            static_cast<std::uint16_t>(desc.m_Width),
-            static_cast<std::uint16_t>(desc.m_Height),
+            static_cast<uint16_t>(desc.m_Width),
+            static_cast<uint16_t>(desc.m_Height),
             0,
             XCB_WINDOW_CLASS_INPUT_OUTPUT,
             screen->root_visual,
@@ -454,7 +455,7 @@ namespace vespera::platform {
         // https://xcb.freedesktop.org/manual/group__XCB__Core__API.html#ga3ee7f1ad9cf0a9f1716d5c22405598fc
         if (auto* error = xcb_request_check(connection, create_cookie)) {
             auto message = request_error_message(error);
-            std::free(error);
+            free(error);
             return cc::error(message);
         }
 
@@ -480,7 +481,7 @@ namespace vespera::platform {
             wm_name.value(),
             XCB_ATOM_STRING,
             8,
-            static_cast<std::uint32_t>(desc.m_Title.size()),
+            static_cast<uint32_t>(desc.m_Title.size()),
             desc.m_Title.data()
         );
 
@@ -493,7 +494,7 @@ namespace vespera::platform {
             net_wm_name.value(),
             utf8_string.value(),
             8,
-            static_cast<std::uint32_t>(desc.m_Title.size()),
+            static_cast<uint32_t>(desc.m_Title.size()),
             desc.m_Title.data()
         );
 
@@ -504,7 +505,7 @@ namespace vespera::platform {
         // https://xcb.freedesktop.org/manual/group__XCB__Core__API.html#ga3ee7f1ad9cf0a9f1716d5c22405598fc
         if (auto* error = xcb_request_check(connection, map_cookie)) {
             auto message = request_error_message(error);
-            std::free(error);
+            free(error);
 
             return cc::error(message);
         }

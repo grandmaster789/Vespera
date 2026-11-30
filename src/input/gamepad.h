@@ -23,7 +23,7 @@ namespace vespera::input {
     };
 
     struct GamepadState {
-        using ButtonList     = cc::fixed_array<ButtonState, static_cast<std::size_t>(e_GamepadButton::count)>;
+        using ButtonList     = cc::fixed_array<ButtonState, static_cast<size_t>(e_GamepadButton::count)>;
         using ButtonCallback = cc::function_ref<void(e_GamepadButton, const ButtonState&)>;
 
         void connect();

@@ -20,7 +20,7 @@ namespace vespera::input {
     };
 
     struct MouseState {
-        using MouseButtonList     = cc::fixed_array<ButtonState, static_cast<std::size_t>(e_MouseButton::count)>;
+        using MouseButtonList     = cc::fixed_array<ButtonState, static_cast<size_t>(e_MouseButton::count)>;
         using MouseButtonCallback = cc::function_ref<void(e_MouseButton, const ButtonState&)>;
 
         void clear_deltas();

@@ -86,6 +86,44 @@ Escape closes the window and the loop exits with code 0. Window-creation failure
 
 The counter had one subtle bug of its own. It decremented and returned before running the step, so the last step never ran: `--exit-after-steps 60` completed only 59. Moving the decrement after the step fixed that.
 
+## Embracing `clean-core`
+
+One of the main reasons to develop a new engine is to familiarize myself with [Solidean](https://solidean.com)'s [shaped-core](https://github.com/solidean/shaped-core) libraries. Most of the standard library usage can be replaced with [clean-core](https://github.com/solidean/shaped-core/tree/main/libs/base/clean-core). I had a bit of standard library code, and this is a good opportunity to make the transition while it's relatively painless.
+
+Most standard library uses had direct replacements that seem somewhat better behaved and more modern:
+- `std::array` became `cc::fixed_array` (`cc::array` is a fixed-size *heap* array)
+- `std::vector` became `cc::vector`
+- `std::span` became `cc::span`
+- `std::expected<T, std::string>` became `cc::result<T>`
+- `std::unique_ptr` became `cc::unique_ptr` (verified to work with the pimpl idiom)
+
+etc.
+
+There were a couple of standard library uses that still remain:
+- `<bit>` for `std::has_single_bit`
+- `<cstdint>` for `int32_t` etc.
+- `<cstddef>` for `std::byte`, `std::max_align_t`
+- `<cstdlib>` for `free`
+- `<cstring>` for `std::strerror`
+- `<cerrno>` for POSIX error codes
+- `<cmath>` for basic math operations
+- `<algorithm>` for `std::min`
+- `<memory>` for uninitialized-memory operations
+- `<new>`
+- `<type_traits>`
+- `<filesystem>`
+- `<utility>` for `std::move`, `std::forward`
+
+Already some of the actual algorithm use turned out to be more straightforward when using this library - it has convenient string conversion methods, the `result` type is easier to work with than `std::expected` and the error messages generally guide towards a good outcome. 
+
+The transition also highlighted a couple of small issues and gotchas:
+- the string conversion to utf-16 does not result in a NUL-terminated string which led CreateWindowExW to read past its end. Easily fixed by adding a terminator, as mentioned in the docs.
+- `cc::span` has no deduction guide for containers, so `cc::span(buffer)` in the `requires` clause of `create_arena` quietly removed the overload, and both arena tests stopped compiling.
+- `cc::vector::reserve(256)` leaves the size at zero, unlike the `std::vector<Foo>(256)` it replaced. The arena test then handed the arena zero bytes, its capacity check passed as `0 == 0`, and the next allocation returned `nullptr` and crashed.
+- A default-constructed `cc::result` is an *error*, whereas a default-constructed `std::expected` holds a value. My `--exit-after-steps` parser used `return {};` to mean "not this flag", so every run exited with code 2.
+
+None of these took long to fix, but none of them were caught by just swapping the type names either: each one is a difference in defaults that looks identical at the call site. Overall the cost of the transition was small, and in return we were able to make use of a much more streamlined development experience. 
+
 ## The platform tax shows up in CI
 
 The Windows lane managed to go red without a code change. GitHub is moving the `windows-2025` [runner image](https://github.com/actions/runner-images) label from a VS 2022 image to a VS 2026 image, so the same label can draw either one. The VS 2026 image defaults to MSVC 14.52, whose STL rejects the runner's Clang 20.1.8 with `STL1000`.

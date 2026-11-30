@@ -1,9 +1,7 @@
 #ifndef VESPERA_CORE_ARENA_INL
 #define VESPERA_CORE_ARENA_INL
 
-#include <cstdint>
 #include <memory>
-#include <new>
 #include <utility>
 
 #include "core/arena.h"
@@ -26,7 +24,7 @@ namespace vespera::core {
     requires
         std::is_default_constructible_v<T> &&
         std::is_trivially_destructible_v<T>
-    cc::span<T> Arena::create_array(std::size_t count) {
+    cc::span<T> Arena::create_array(size_t count) {
         CC_ASSERT(count <= SIZE_MAX / sizeof(T), "would overflow");
 
         auto* bytes = try_allocate(sizeof(T) * count, alignof(T));
