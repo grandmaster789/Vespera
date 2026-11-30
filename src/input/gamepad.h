@@ -2,10 +2,11 @@
 #define VESPERA_INPUT_GAMEPAD_H
 
 #include <cstdint>
-#include <array>
 
-#include "typed-geometry/linalg/vec.hh"
+#include <typed-geometry/linalg/vec.hh>
 #include <clean-core/string/formatter.hh>
+#include <clean-core/container/fixed_array.hh>
+#include <clean-core/function/unique_function.hh>
 
 #include "button.h"
 
@@ -22,8 +23,8 @@ namespace vespera::input {
     };
 
     struct GamepadState {
-        using ButtonList     = std::array<ButtonState, static_cast<std::size_t>(e_GamepadButton::count)>;
-        using ButtonCallback = std::function<void(e_GamepadButton, const ButtonState&)>;
+        using ButtonList     = cc::fixed_array<ButtonState, static_cast<std::size_t>(e_GamepadButton::count)>;
+        using ButtonCallback = cc::unique_function<void(e_GamepadButton, const ButtonState&)>;
 
         void connect();
         void disconnect();
@@ -36,28 +37,28 @@ namespace vespera::input {
         // remap the value to [-1..1]
         [[nodiscard]]
         static float normalize_axis(
-            std::int32_t value,
-            std::int32_t minimum,
-            std::int32_t maximum
+            int32_t value,
+            int32_t minimum,
+            int32_t maximum
         );
 
         // remap the value to [0..1]
         [[nodiscard]]
         static float normalize_trigger(
-            std::int32_t value,
-            std::int32_t minimum,
-            std::int32_t maximum
+            int32_t value,
+            int32_t minimum,
+            int32_t maximum
         );
 
         [[nodiscard]]
         static tg::vec2f apply_radial_deadzone(
             tg::vec2f stick,
-            float deadzone
+            float     deadzone
         );
 
-        void for_all_buttons(const ButtonCallback& callback) const;
+        void for_all_buttons(ButtonCallback callback) const;
 
-        // XInput's documented values, also used on linux
+        // XInput's documented values, also used on Linux
         static constexpr float k_LeftStickDeadzone  = 7'849.0f / 32'767.0f;
         static constexpr float k_RightStickDeadzone = 8'689.0f / 32'767.0f;
 

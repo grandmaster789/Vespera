@@ -2,11 +2,12 @@
 #define VESPERA_INPUT_MOUSE_H
 
 #include <cstdint>
-#include <array>
 
 #include <typed-geometry/linalg/vec.hh>
 #include <typed-geometry/linalg/pos.hh>
 #include <clean-core/string/formatter.hh>
+#include <clean-core/container/fixed_array.hh>
+#include <clean-core/function/unique_function.hh>
 
 #include "button.h"
 
@@ -19,8 +20,8 @@ namespace vespera::input {
     };
 
     struct MouseState {
-        using MouseButtonList = std::array<ButtonState, static_cast<std::size_t>(e_MouseButton::count)>;
-        using MouseButtonCallback = std::function<void(e_MouseButton, const ButtonState&)>;
+        using MouseButtonList     = cc::fixed_array<ButtonState, static_cast<std::size_t>(e_MouseButton::count)>;
+        using MouseButtonCallback = cc::unique_function<void(e_MouseButton, const ButtonState&)>;
 
         void clear_deltas();
         void clear_edges();
@@ -31,7 +32,7 @@ namespace vespera::input {
         [[nodiscard]]       ButtonState& operator[](e_MouseButton button);
         [[nodiscard]] const ButtonState& operator[](e_MouseButton button) const;
 
-        void for_all_buttons(const MouseButtonCallback& callback) const;
+        void for_all_buttons(MouseButtonCallback callback) const;
 
         tg::pos2i m_Position;       // client pixels, origin is top-left
         tg::vec2i m_Delta;          // summed since last end_step

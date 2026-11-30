@@ -1,12 +1,12 @@
 #ifndef VESPERA_INPUT_KEYBOARD_H
 #define VESPERA_INPUT_KEYBOARD_H
 
-#include <array>
 #include <cstdint>
-#include <functional>
 
 #include "button.h"
-#include "clean-core/string/formatter.hh" // cc::custom::formatter, cc::format_sink
+#include <clean-core/string/formatter.hh> // cc::custom::formatter, cc::format_sink
+#include <clean-core/container/fixed_array.hh>
+#include <clean-core/function/unique_function.hh>
 
 namespace vespera::input {
     // NOTE this is an incomplete list, add entries as needed
@@ -23,8 +23,8 @@ namespace vespera::input {
     };
 
     struct KeyboardState {
-        using KeyList = std::array<ButtonState, static_cast<std::size_t>(e_Key::count)>;
-        using KeyCallback = std::function<void(e_Key, const ButtonState&)>;
+        using KeyList     = cc::fixed_array<ButtonState, static_cast<std::size_t>(e_Key::count)>;
+        using KeyCallback = cc::unique_function<void(e_Key, const ButtonState&)>;
 
         void clear_all_edges();
         void release_all();
@@ -32,7 +32,7 @@ namespace vespera::input {
         [[nodiscard]]       ButtonState& operator[](e_Key k);
         [[nodiscard]] const ButtonState& operator[](e_Key k) const;
 
-        void for_all_keys(const KeyCallback& callback) const;
+        void for_all_keys(KeyCallback callback) const;
 
         KeyList m_Keys;
     };

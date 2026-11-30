@@ -32,17 +32,21 @@ namespace vespera::input {
     }
 
     ButtonState& GamepadState::operator[](e_GamepadButton b) {
-        return m_Buttons[static_cast<std::size_t>(b)];
+        using GT = std::underlying_type_t<e_GamepadButton>;
+
+        return m_Buttons[static_cast<GT>(b)];
     }
 
     const ButtonState& GamepadState::operator[](e_GamepadButton b) const {
-        return m_Buttons[static_cast<std::size_t>(b)];
+        using GT = std::underlying_type_t<e_GamepadButton>;
+
+        return m_Buttons[static_cast<GT>(b)];
     }
 
     float GamepadState::normalize_axis(
-            std::int32_t value,
-            std::int32_t minimum,
-            std::int32_t maximum
+            int32_t value,
+            int32_t minimum,
+            int32_t maximum
     ) {
         CC_ASSERT_ALWAYS(minimum <= maximum, "Minimum must be lower than maximum");
 
@@ -60,9 +64,9 @@ namespace vespera::input {
     }
 
     float GamepadState::normalize_trigger(
-        std::int32_t value,
-        std::int32_t minimum,
-        std::int32_t maximum
+        int32_t value,
+        int32_t minimum,
+        int32_t maximum
     ) {
         CC_ASSERT_ALWAYS(minimum <= maximum, "Minimum must be lower than maximum");
 
@@ -92,7 +96,7 @@ namespace vespera::input {
         return (stick / len) * new_len;
     }
 
-    void GamepadState::for_all_buttons(const ButtonCallback& callback) const {
+    void GamepadState::for_all_buttons(ButtonCallback callback) const {
         using UT = std::underlying_type_t<e_GamepadButton>;
 
         for (UT i = 0;

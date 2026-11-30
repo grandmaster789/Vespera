@@ -12,14 +12,18 @@ namespace vespera::input {
     }
 
     ButtonState& KeyboardState::operator[](e_Key k) {
-        return m_Keys[static_cast<std::size_t>(k)];
+        using KT = std::underlying_type_t<e_Key>;
+
+        return m_Keys[static_cast<KT>(k)];
     }
 
     const ButtonState& KeyboardState::operator[](e_Key k) const {
-        return m_Keys[static_cast<std::size_t>(k)];
+        using KT = std::underlying_type_t<e_Key>;
+
+        return m_Keys[static_cast<KT>(k)];
     }
 
-    void KeyboardState::for_all_keys(const KeyCallback& callback) const {
+    void KeyboardState::for_all_keys(KeyCallback callback) const {
         for (std::underlying_type_t<e_Key> i = 0;
             i < static_cast<std::underlying_type_t<e_Key>>(e_Key::count);
             ++i
