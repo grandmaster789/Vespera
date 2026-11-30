@@ -109,6 +109,13 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then clang-cl --version; else clang++-21 --version; fi
           uv --version
 
+      # SQLite is fetch-on-demand in shaped-core (a gitignored extern/sqlite/.install). Without it
+      # sg's shader cache (blob-cache) misses on everything and logs a warning on every start.
+      # The script checks the download against the SHA3-256 sqlite.org publishes.
+      - name: Fetch SQLite
+        shell: bash
+        run: uv run extern/shaped-core/extern/sqlite/fetch-sqlite.py
+
       # shaped-core builds with Clang 21 on Linux; the runner ships it beside older ones.
       - name: Configure
         shell: bash

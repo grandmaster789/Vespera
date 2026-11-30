@@ -1,0 +1,115 @@
+# Building Vespera
+
+What each platform needs installed, why, and the versions it is known to work with.
+"Known good" means the versions on the development machine and in CI as of 2026-11-30;
+older or newer ones may work too, but these are the ones that were actually run.
+
+## Every platform
+
+| Tool | Why | Notes |
+|---|---|---|
+| Git, with submodules | shaped-core is a submodule in `extern/shaped-core` | `git clone --recursive ...`, or `git submodule update --init --recursive` afterwards |
+| CMake 3.28 or newer | the build | `CMakePresets.json` uses preset version 8 |
+| Ninja | the presets' generator | |
+| Clang 19 or newer | shaped-core fails deep in clean-core's headers with older Clang; configure stops with a clear message | Windows uses `clang-cl` |
+| `uv` | `sc_add_shader_package` runs shaped-core's shader package generator through `uv` at build time | `uv` downloads its own Python (3.14+), so the system Python doesn't matter |
+| Vulkan headers and loader | sg's Vulkan backend; without them configure stops (sg itself would only skip the backend with a status message) | per platform below |
+
+### Once per checkout: SQLite
+
+```
+uv run extern/shaped-core/extern/sqlite/fetch-sqlite.py
+```
+
+- Downloads the SQLite amalgamation pinned by shaped-core (3.53.3) into shaped-core's gitignored
+  `extern/sqlite/.install`, checked against the SHA3-256 sqlite.org publishes.
+- Why: sg's shader cache (blob-cache) stores compiled shaders in SQLite. Without it every start
+  compiles the shaders again and logs "cache degraded to always-miss".
+- The cache lives in `%LOCALAPPDATA%\shaped-core\blob-cache.db` on Windows and
+  `~/.cache/shaped-core/blob-cache.db` on Linux. Deleting it is always safe.
+- Re-run after updating the shaped-core submodule; it does nothing when the pin is unchanged.
+- An existing build directory picks SQLite up at its next configure.
+
+## Windows
+
+| Tool | Why | Known good (dev machine) | Known good (CI, `windows-2025`) |
+|---|---|---|---|
+| Visual Studio with the C++ workload | MSVC STL, Windows SDK, and the developer environment shaped-core's `ConfigureEnvironment` checks for | VS 2026 Insiders (18), MSVC tools 14.52.37025, Windows SDK 10.0.26100.0 | VS 2022 toolset 14.44 (`vcvars64 -vcvars_ver=14.44`) |
+| LLVM (`clang-cl`) | the compiler | LLVM 22.1.0, `C:\Program Files\LLVM` | the runner's LLVM 20 |
+| Ninja | generator | 1.13.2 (Chocolatey) | runner's |
+| CMake | | 4.3.2 | runner's |
+| LunarG Vulkan SDK | Vulkan headers, loader, validation layers | 1.4.341.1, `C:\VulkanSDK\1.4.341.1` | 1.4.363.1 (shaped-core's pin), installed by `ci.yml` |
+| `uv` | shader package generator | 0.13.10, `winget install astral-sh.uv` | `astral-sh/setup-uv@v6` |
+| GPU driver with Vulkan 1.3 and `VK_EXT_descriptor_buffer` | sg's device floor | NVIDIA RTX 3070 Ti Laptop | none: GPU tests skip (exit code 77) |
+
+- **Configure from a VS developer shell** ("Developer PowerShell for VS"). shaped-core's `ConfigureEnvironment` records which
+  environment a build directory was configured in and warns when a later configure comes from another one; mixing shells
+  (for example CLion's and a terminal's) on one build directory is what it guards against.
+- **VS 2026's default STL (MSVC 14.52) refuses Clang older than 22.** With LLVM 22 locally that's fine; CI pins the
+  VS 2022 toolset (14.44) because the runner's LLVM is 20.
+- The GPU driver's headless present is not needed: this NVIDIA driver doesn't offer `VK_EXT_headless_surface`, so GPU
+  tests render into an offscreen texture.
+
+## Linux
+
+| Package / tool | Why | Known good (WSL, Ubuntu 24.04.4) | Known good (CI, Ubuntu 26.04 x64 and arm64) |
+|---|---|---|---|
+| `clang-21` | compiler; Ubuntu 24.04's default `clang` is 18, too old | 21.1.8 from apt.llvm.org | runner's `clang-21` |
+| `cmake`, `ninja-build` | build | 3.28.3, 1.11.1 | runner's |
+| `pkgconf`, `libxcb1-dev` | the xcb window (found through pkg-config) | 1.8.1, 1.15 | archive |
+| `xvfb` | a display for tests that open a window (`xvfb-run -a ctest ...`) | 21.1.12 | archive |
+| `libvulkan-dev` | Vulkan loader | 1.4.313 (LunarG repo) | archive |
+| `vulkan-headers` | Vulkan headers — **only needed with LunarG's repo**, which splits them out of `libvulkan-dev`; Ubuntu's own `libvulkan-dev` includes them | 1.4.313 (LunarG repo) | not installed (not needed) |
+| `vulkan-validationlayers` | what debug builds enable | 1.4.313 (LunarG repo) | 1.4.341 |
+| `mesa-vulkan-drivers` | lavapipe, the software Vulkan device the GPU tests run on | **25.2.8: broken, see below** | 26.0.8 (LLVM 21.1.8): works |
+| `vulkan-tools` | `vulkaninfo`, to see what the device offers | 1.4.313 | archive |
+| `uv` | shader package generator | 0.13.10 | `astral-sh/setup-uv@v6` |
+| `valgrind`, `gdb` | debugging only, not needed to build | 3.22.0, 15.1 | — |
+
+Setup on Ubuntu 24.04 as it was done in WSL:
+
+```
+# clang-21: apt.llvm.org (https://apt.llvm.org), then
+sudo apt install clang-21
+
+# LunarG's Vulkan repository (https://packages.lunarg.com), then
+sudo apt install libvulkan-dev vulkan-headers vulkan-tools vulkan-validationlayers
+
+sudo apt install ninja-build pkgconf libxcb1-dev xvfb mesa-vulkan-drivers
+
+# uv: Astral's installer, or
+pipx install uv
+```
+
+- **Selecting clang-21 when the default `clang` is older:** a git-ignored `CMakeUserPresets.json` with a preset that
+  inherits `linux-clang` and sets `CMAKE_C_COMPILER=clang-21` / `CMAKE_CXX_COMPILER=clang++-21`. The development
+  machine uses one named `linux-clang-21`.
+- **Mesa 25.2.8's lavapipe corrupts its own heap** (Valgrind: a lavapipe worker thread writes before a block lavapipe
+  allocated in `vkCreateDevice`). With validation on, the first submit crashes or hangs; without it, the process
+  aborts at exit most of the time. Mesa 26.0.8 doesn't. Details: the Task 2 findings in
+  `docs/superpowers/plans/2026-11-30-m2-first-pixels.md`. Until WSL has a newer Mesa (for example the kisak-mesa PPA),
+  Linux GPU runs there are not trustworthy; building and the non-GPU tests are fine.
+- sg's Vulkan backend probes for window-system headers at configure time; it needs `xcb/xcb.h` (from `libxcb1-dev`)
+  for Vespera's window. Missing headers show up as a failed swapchain at runtime, not as a build error.
+
+## Presets
+
+| Preset | Platform | Notes |
+|---|---|---|
+| `win-clang` | Windows | Debug, `clang-cl` |
+| `linux-clang` | Linux | Debug, `clang`/`clang++` (CI passes `clang-21`) |
+| `linux-clang-asan` | Linux | AddressSanitizer + UBSan, mimalloc off |
+
+```
+cmake --preset <name>
+cmake --build --preset <name>
+ctest --preset <name>          # on Linux without a display: xvfb-run -a ctest --preset <name>
+```
+
+## Exit code 77 and `VESPERA_REQUIRE_GPU`
+
+Planned for M2 Tasks 3 and 4; not implemented yet. The CI lanes already set the variable.
+
+- A test or the game returns 77 when there is no usable Vulkan device, and CTest reports that as skipped.
+- With `VESPERA_REQUIRE_GPU=1` in the environment, "no usable device" fails instead. The Linux CI lanes set it, so a
+  lavapipe that loses sg's device floor turns CI red rather than skipping every GPU test.

@@ -157,14 +157,14 @@
   - WSL: `uv` (Astral's installer or `pipx install uv`), and
     `sudo apt install libvulkan-dev vulkan-tools vulkan-validationlayers`.
 
-- [ ] **Step 1:** Make the changes.
-- [ ] **Step 2: Verify:** configure and build `win-clang` and `linux-clang-21`
+- [x] **Step 1:** Make the changes.
+- [x] **Step 2: Verify:** configure and build `win-clang` and `linux-clang-21`
   locally; all M1 tests still pass. Note the cold build time with the new
   libraries in `docs/blog/notes/m2.md`.
-- [ ] **Step 3: Verify in CI:** all three lanes green. Also print `vulkaninfo
+- [x] **Step 3: Verify in CI:** all three lanes green. Also print `vulkaninfo
   --summary` on the Linux lanes, which answers whether lavapipe offers
   `VK_EXT_descriptor_buffer` (needed for decision C).
-- [ ] **Step 4: Commit** `build: shaped-core graphics libraries and Vulkan in CI`.
+- [x] **Step 4: Commit** `build: shaped-core graphics libraries and Vulkan in CI`.
 
 ---
 
@@ -177,7 +177,7 @@ Vulkan without DXC. Everything after this task depends on the answer.
 **Files:** throwaway, in the assistant's scratchpad. Nothing is committed except
 the findings.
 
-- [ ] **Step 1:** Write a minimal `triangle.sgl` (vertex positions from the vertex
+- [x] **Step 1:** Write a minimal `triangle.sgl` (vertex positions from the vertex
   index if SGL has that builtin, otherwise a 3-vertex buffer) and a small program
   that, on a Vulkan context: creates the shader library, adds the package,
   acquires the pipeline, clears a 64×64 target, draws, and reads the pixels back
@@ -188,10 +188,10 @@ the findings.
   desktop Windows driver may not. Where it doesn't hold, use an offscreen colour
   texture instead (sg's `backends/vulkan/tests/vulkan-raster-test.cc`), which
   `TrianglePass::record` accepts just as well.
-- [ ] **Step 2: Verify:** the centre pixel has the triangle's colour and a corner
+- [x] **Step 2: Verify:** the centre pixel has the triangle's colour and a corner
   has the clear colour, on Windows (real GPU) and in WSL (lavapipe), with zero
   validation errors and the validation layer confirmed active.
-- [ ] **Step 3:** Record in this plan, before Task 3 starts:
+- [x] **Step 3:** Record in this plan, before Task 3 starts:
   - native writer works for vertex and pixel stages: yes or no (no means try DXC,
     see decision A)
   - the exact calls that worked: how the generated package finds the library, the
@@ -202,7 +202,82 @@ the findings.
     texture
   - whether SGL has a vertex-index builtin
 
-**Findings:** _(filled in by Step 3)_
+**Findings (2026-11-30):**
+
+- **The native SGL SPIR-V writer handles vertex and pixel stages.** No DXC needed
+  (decision A holds). The triangle reads back correctly on the Windows GPU (NVIDIA
+  RTX 3070 Ti Laptop) and on lavapipe in WSL: centre `bgra (0, 127, 255)`, corner
+  `(76, 51, 25)`.
+- **SGL has `@vertex_index`:** `@vertex fun main_vs(@vertex_index v: int) -> ...`.
+  The triangle needs no vertex buffer.
+- **The calls that worked:**
+  - context: `sg::create_vulkan_context({.enable_validation_layers = ...})`,
+    returning `cc::result<sg::context_handle>`
+  - library: `slib::shader_library lib; slib::add_available_compilers(lib);
+    lib.add_package(shaders::package());`. The generated pipeline finds the
+    library without being told; there is one per process.
+  - pipeline: `cc::try_async_blocking_get(ctx->cached.acquire_raster_pipeline(shaders::triangle::pipeline, {.color = format}))`;
+    on failure, `error().underlying().to_string()` holds the compiler's message
+  - draw: `pass.bind_pipeline(*pipeline); pass.draw({.vertex_range = {.offset = 0, .size = 3}});`
+  - readback: `cmd->download.bytes_from_texture(...)`, then after
+    `cc::async_blocking_get(ctx->idle_completion())`, `future.try_get_bytes()`
+  - an app needs an async scheduler for readbacks:
+    `cc::scoped_async_homes const homes({.compute_workers = N, .io_workers = M});`
+    (`clean-core/thread/async_thread_pool.hh`), alive longer than every sg object
+- **Validation messages:** `static_cast<sg::backend::vulkan::vulkan_context&>(*ctx).set_message_callback(
+  [](vulkan_message_severity, cc::string_view) {...})`, declared at
+  `vulkan_context.hh:542`; severities are ordered worst-first (`error`, `warning`,
+  `info`, `verbose`).
+  **Layer active:** `vkEnumerateInstanceLayerProperties` lists
+  `VK_LAYER_KHRONOS_validation`, and the layer's own messages arrive tagged
+  `sg.vulkan: validation:` in the log.
+- **GPU test target: an offscreen texture.** The Windows driver does not support
+  headless present (`supports_headless_present()` is false); lavapipe does.
+  `ctx->persistent.create_texture_2d({.format, .width, .height,
+  .usage = render_target | copy_src})`, then `as_render_target_view()` to draw and
+  `.raw()` to read back.
+- **Shutdown:** without `cc::rec::unregister_listener` + `cc::rec::shutdown()` at
+  exit, clean-core asserts that the recorder's thread was never joined. Vespera's
+  `Engine` already does both.
+- **SQLite isn't fetched.** sg's shader cache (blob-cache) logs "cache degraded to
+  always-miss: no SQLite backend was compiled in" on every start, and every run
+  compiles the shaders again. **Decided: fetched.** `uv run
+  extern/shaped-core/extern/sqlite/fetch-sqlite.py` (SQLite 3.53.3, checked against
+  sqlite.org's SHA3-256) puts it in shaped-core's gitignored `extern/sqlite/.install`,
+  locally and as a CI step before Configure. With it the warning is gone, and the
+  cache is written to `%LOCALAPPDATA%\shaped-core\blob-cache.db` (Linux:
+  `~/.cache/shaped-core/blob-cache.db`). `SC_BLOB_CACHE` switches it.
+- **lavapipe 25.2.8 (WSL) corrupts its own heap; CI's 26.0.8 doesn't.** See the
+  next section.
+
+**lavapipe heap corruption (WSL, Mesa 25.2.8, LLVM 20):**
+- Symptoms: with validation on, a crash or hang at the first submit (8 of 8 runs);
+  without validation, correct pixels and then "double free or corruption" at exit
+  (6 of 8 runs). Same with mimalloc off, and with the headless path skipped.
+- ASan (18 runs) saw nothing, because the bad writes come from code ASan didn't
+  compile.
+- Valgrind (`/tmp/vg.txt` in WSL) names it: a **lavapipe worker thread writes 8
+  bytes 16 and 8 bytes before a block lavapipe allocated itself in `vkCreateDevice`**
+  (11,592 bytes). That's glibc's chunk header, which explains the later aborts.
+  Every frame of the bad write is in `libvulkan_lvp.so`; sg only appears as the
+  caller of `vkCreateDevice`.
+  At `vkDestroyInstance`, lavapipe then joins its threads and glibc frees a
+  garbage TLS pointer (`0xffffffff00000000`).
+- **CI's Mesa doesn't have it** (probe run 46487813797, throwaway branch
+  `probe/lavapipe`). Mesa 26.0.8 with LLVM 21.1.8 and validation layers 1.4.341,
+  on both Linux lanes:
+  - 8 of 8 runs pass without validation and 8 of 8 with it, on x64 and arm64.
+    Both targets (headless swapchain and offscreen texture) read back correctly,
+    with no validation errors.
+  - Valgrind on x64: 0 errors.
+  - Valgrind on arm64 aborted with an illegal instruction (exit 132). Most likely
+    it can't emulate an instruction in llvmpipe's JIT code; its two messages
+    weren't in the log, so this is unverified. It says nothing against the 16
+    clean normal runs.
+- **Conclusion:** a bug in WSL's Mesa 25.2.8, not in sg or Vespera. Since the
+  validation layer passes on Mesa 26 too, nothing points at invalid input from
+  sg. The GPU test can run in CI as planned (decision C). Locally, WSL needs a
+  newer Mesa (kisak-mesa PPA) before Linux GPU runs there mean anything.
 
 ---
 
@@ -469,14 +544,17 @@ the findings.
 ## Unverified at the time of writing
 
 Checked by the task named, not assumed:
-- The native SGL SPIR-V writer handles vertex and pixel stages: Task 2.
-- DXC builds and works on Linux, should Task 2 need it: Task 2.
-- How a generated package finds the shader library: Task 2.
-- How validation messages are counted, and how to confirm the layer is active:
-  Task 2. (`set_message_callback` is mentioned in `vulkan_context.hh:50`; its
-  Vulkan declaration wasn't found yet.)
-- The Windows GPU supports headless present; otherwise the GPU test uses an
-  offscreen texture: Task 2.
-- SGL has a vertex-index builtin: Task 2.
-- lavapipe on the CI image offers `VK_EXT_descriptor_buffer`: Task 1, Step 3.
-- Which GitHub action installs the Vulkan SDK on the Windows lane: Task 1.
+- ~~The native SGL SPIR-V writer handles vertex and pixel stages~~: yes, Task 2
+  findings.
+- ~~DXC builds and works on Linux~~: not needed, so not checked.
+- ~~How a generated package finds the shader library~~: by itself, one library
+  per process (Task 2 findings).
+- ~~How validation messages are counted, and how to confirm the layer is
+  active~~: `set_message_callback` (`vulkan_context.hh:542`) and the layer
+  listing (Task 2 findings).
+- ~~The Windows GPU supports headless present~~: no; the GPU test uses an
+  offscreen texture.
+- ~~SGL has a vertex-index builtin~~: yes, `@vertex_index`.
+- ~~Whether to fetch SQLite for sg's shader cache~~: fetched, locally and in CI.
+- ~~lavapipe on the CI image offers `VK_EXT_descriptor_buffer`~~: confirmed in CI run 46447020494 on both Linux lanes (llvmpipe, Vulkan 1.4.335, with `VK_EXT_descriptor_buffer`, `VK_EXT_robustness2` and `VK_EXT_headless_surface`).
+- ~~Which GitHub action installs the Vulkan SDK on the Windows lane~~: none; LunarG's unattended installer at shaped-core's pinned version and SHA-256, cached.
