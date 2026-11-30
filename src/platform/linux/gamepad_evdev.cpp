@@ -10,25 +10,24 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
-#include <array>
 #include <cerrno>
-#include <cstdint>
 #include <cstring>
 #include <filesystem>
-#include <string>
-#include <unordered_set>
-#include <utility>
 
-#include "clean-core/record/log.hh"
+#include <clean-core/record/log.hh>
+#include <clean-core/container/fixed_array.hh>
+#include <clean-core/container/pair.hh>
+#include <clean-core/container/set.hh>
+#include <clean-core/memory/unique_ptr.hh>
 
 namespace vespera::platform {
     namespace {
-        constexpr std::size_t k_BitsPerWord = sizeof(unsigned long) * 8;
-        constexpr std::size_t k_KeyWordCount = (KEY_CNT + k_BitsPerWord - 1) / k_BitsPerWord;
+        constexpr size_t k_BitsPerWord = sizeof(unsigned long) * 8;
+        constexpr size_t k_KeyWordCount = (KEY_CNT + k_BitsPerWord - 1) / k_BitsPerWord;
 
-        using KeyBits = std::array<unsigned long, k_KeyWordCount>;
+        using KeyBits = cc::fixed_array<unsigned long, k_KeyWordCount>;
 
-        constexpr std::array k_AxisCodes {
+        constexpr cc::fixed_array<uint8_t, 8> k_AxisCodes {
             ABS_X,
             ABS_Y,
             ABS_RX,
@@ -42,7 +41,7 @@ namespace vespera::platform {
         using input::e_GamepadButton;
         using input::GamepadState;
 
-        constexpr std::array<std::pair<std::uint16_t, e_GamepadButton>, 10> k_ButtonMappings {{
+        constexpr cc::fixed_array<cc::pair<uint16_t, e_GamepadButton>, 10> k_ButtonMappings {{
             { BTN_SOUTH,  e_GamepadButton::a },
             { BTN_EAST,   e_GamepadButton::b },
             { BTN_X,      e_GamepadButton::x },
@@ -55,7 +54,7 @@ namespace vespera::platform {
             { BTN_THUMBR, e_GamepadButton::right_thumb }
         }};
 
-        bool bit_is_set(const KeyBits& bits, std::uint16_t code) {
+        bool bit_is_set(const KeyBits& bits, uint16_t code) {
             const auto word = code / k_BitsPerWord;
             const auto bit  = code % k_BitsPerWord;
 
@@ -64,7 +63,7 @@ namespace vespera::platform {
                 ((bits[word] >> bit) & 1UL) != 0;
         }
 
-        e_GamepadButton button_from_code(std::uint16_t code) {
+        e_GamepadButton button_from_code(uint16_t code) {
             for (const auto& [button_code, button] : k_ButtonMappings) {
                 if (code == button_code)
                     return button;
@@ -219,12 +218,10 @@ namespace vespera::platform {
                 if (fd < 0) {
                     const int open_error = errno;
 
-                    if (open_error == EACCES &&
-                        m_DeniedPaths
-                            .insert(path.string())
-                            .second
-                    )
+                    if (open_error == EACCES) {
+                        m_DeniedPaths.insert(path.string().c_str());
                         CC_LOG_INFO("Cannot open input device {}: {}", path.string(), std::strerror(open_error));
+                    }
 
                     continue;
                 }
@@ -366,17 +363,17 @@ namespace vespera::platform {
             update_button(state, e_GamepadButton::dpad_down,  y > 0);
         }
 
-        double      m_LastAttempt   = -1.0;
-        int         m_Fd            = -1;
-        std::string m_Path;
-        bool        m_DiscardEvents = false;
+        double     m_LastAttempt   = -1.0;
+        int        m_Fd            = -1;
+        cc::string m_Path;
+        bool       m_DiscardEvents = false;
 
-        std::array<input_absinfo, ABS_CNT> m_AxisInfo {};
-        std::unordered_set<std::string>    m_DeniedPaths;
+        cc::fixed_array<input_absinfo, ABS_CNT> m_AxisInfo {};
+        cc::set<cc::string>                     m_DeniedPaths;
     };
 
     Gamepad::Gamepad() {
-        m_Impl = std::make_unique<Impl>();
+        m_Impl = cc::make_unique<Impl>();
     }
 
     Gamepad::~Gamepad() = default;

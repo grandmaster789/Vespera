@@ -8,7 +8,7 @@ namespace vespera::input {
     // This list is incomplete, add entries as needed
     // https://github.com/torvalds/linux/blob/master/include/uapi/linux/input-event-codes.h
 
-    std::optional<e_Key> key_from_evdev_code(std::uint16_t code) {
+    cc::optional<e_Key> key_from_evdev_code(std::uint16_t code) {
         switch (code) {
         case KEY_A: return e_Key::a;
         case KEY_B: return e_Key::b;
@@ -83,7 +83,7 @@ namespace vespera::input {
         case KEY_BACKSPACE: return e_Key::backspace;
 
         default:
-            return std::nullopt;
+            return {};
         }
     }
 }

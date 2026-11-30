@@ -6,16 +6,14 @@
 
 #include <cstdint>
 #include <cstdlib>
-#include <deque>
-#include <memory>
-#include <string>
-#include <string_view>
-#include <utility>
 
 #include "../window.h"
 #include "input/input.h"
 #include "input_keyboard_xcb.h"
-#include "typed-geometry/linalg/vec.hh"
+
+#include <typed-geometry/linalg/vec.hh>
+#include <clean-core/error/result.hh>
+#include <clean-core/container/ringbuffer.hh>
 
 namespace vespera::platform {
     namespace {
@@ -37,7 +35,7 @@ namespace vespera::platform {
             return "XCB request failed with error code " + std::to_string(error->error_code);
         }
 
-        std::expected<xcb_atom_t, std::string> intern_atom(
+        cc::result<xcb_atom_t> intern_atom(
             xcb_connection_t* connection,
             std::string_view name
         ) {
@@ -54,13 +52,13 @@ namespace vespera::platform {
             // https://xcb.freedesktop.org/manual/group__XCB____API.html#ga235521be24c5a1c5f267150cfe175cca
             auto* reply = xcb_intern_atom_reply(connection, cookie, nullptr);
             if (!reply)
-                return std::unexpected("failed to intern X atom '" + std::string(name) + "'");
+                return cc::error("failed to intern X atom '" + cc::string(name) + "'");
 
             auto atom = reply->atom;
             std::free(reply);
 
             if (atom == XCB_ATOM_NONE)
-                return std::unexpected("X atom '" + std::string(name) + "' does not exist");
+                return cc::error("X atom '" + cc::string(name) + "' does not exist");
 
             return atom;
         }
@@ -83,11 +81,9 @@ namespace vespera::platform {
         }
 
         xcb_generic_event_t* next_event() {
-            if (!m_PendingEvents.empty()) {
-                auto* event = m_PendingEvents.front();
-                m_PendingEvents.pop_front();
-                return event;
-            }
+            auto evt = m_PendingEvents.try_pop_front();
+            if (evt.has_value())
+                return evt.value();
 
             // Return the next event without blocking if none is available.
             // https://xcb.freedesktop.org/manual/group__XCB__Core__API.html#ga3289f98c49afa3aa56f84f741557a434
@@ -123,7 +119,7 @@ namespace vespera::platform {
                             next->detail == release->detail &&
                             next->time == release->time)
                         {
-                            m_PendingEvents.pop_front();
+                            (void)m_PendingEvents.pop_front(); // intentionally drop the event
 
                             std::free(next);
                             std::free(event);
@@ -290,13 +286,13 @@ namespace vespera::platform {
 
             // Core X11 keycodes on the evdev/XKB keyboard map are evdev codes + 8.
             auto key = input::key_from_evdev_code(static_cast<std::uint16_t>(event->detail - 8));
-            if (!key)
+            if (!key.has_value())
                 return;
 
             if (pressed)
-                m_InputState->m_Keyboard[*key].press();
+                m_InputState->m_Keyboard[key.value()].press();
             else
-                m_InputState->m_Keyboard[*key].release();
+                m_InputState->m_Keyboard[key.value()].release();
         }
 
         xcb_connection_t* m_Connection     = nullptr;
@@ -304,7 +300,7 @@ namespace vespera::platform {
         xcb_atom_t        m_WmProtocols    = XCB_ATOM_NONE;
         xcb_atom_t        m_WmDeleteWindow = XCB_ATOM_NONE;
 
-        std::deque<xcb_generic_event_t*> m_PendingEvents;
+        cc::ringbuffer<xcb_generic_event_t*> m_PendingEvents;
 
         int                m_Width          = 0;
         int                m_Height         = 0;
@@ -314,20 +310,20 @@ namespace vespera::platform {
         input::InputState* m_InputState     = nullptr;
     };
 
-    std::expected<Window, std::string> Window::create(const WindowDesc& desc) {
+    cc::result<Window> Window::create(const WindowDesc& desc) {
         if (desc.m_Width  <= 0         ||
             desc.m_Height <= 0         ||
             desc.m_Width  > UINT16_MAX ||
             desc.m_Height > UINT16_MAX
         )
-            return std::unexpected("window dimensions must be between 1 and 65535");
+            return cc::error("window dimensions must be between 1 and 65535");
 
         int screen_number = 0;
         // Connect to the X server selected by DISPLAY and choose its default screen.
         // https://xcb.freedesktop.org/manual/group__XCB__Core__API.html#ga094470586356d1764e69c9a1882966c3
         auto* connection = xcb_connect(nullptr, &screen_number);
         if (!connection)
-            return std::unexpected("failed to allocate an X connection");
+            return cc::error("failed to allocate an X connection");
 
         // Check whether the initial connection succeeded.
         // https://xcb.freedesktop.org/manual/group__XCB__Core__API.html#ga70a6bade94bd2824db552abcf5fbdbe3
@@ -337,10 +333,10 @@ namespace vespera::platform {
             // https://xcb.freedesktop.org/manual/group__XCB__Core__API.html#gad562fe46469d419a81d5d9b20a659eaa
             xcb_disconnect(connection);
 
-            return std::unexpected(std::move(message));
+            return cc::error(message);
         }
 
-        auto result = std::make_unique<Impl>();
+        auto result = cc::make_unique<Impl>();
         result->m_Connection = connection;
         result->m_Width  = desc.m_Width;
         result->m_Height = desc.m_Height;
@@ -354,7 +350,7 @@ namespace vespera::platform {
             // https://xcb.freedesktop.org/manual/group__XCB__Core__API.html#gad562fe46469d419a81d5d9b20a659eaa
             xcb_disconnect(connection);
 
-            return std::unexpected("failed to read the X server setup");
+            return cc::error("failed to read the X server setup");
         }
 
         // Create an iterator over the screens advertised by the X server.
@@ -366,7 +362,7 @@ namespace vespera::platform {
             // https://xcb.freedesktop.org/manual/group__XCB__Core__API.html#gad562fe46469d419a81d5d9b20a659eaa
             xcb_disconnect(connection);
 
-            return std::unexpected("the X server has no usable screen");
+            return cc::error("the X server has no usable screen");
         }
 
         for (int i = 0; i < screen_number && screens.rem > 0; ++i) {
@@ -381,39 +377,39 @@ namespace vespera::platform {
             // https://xcb.freedesktop.org/manual/group__XCB__Core__API.html#gad562fe46469d419a81d5d9b20a659eaa
             xcb_disconnect(connection);
 
-            return std::unexpected("the selected X screen does not exist");
+            return cc::error("the selected X screen does not exist");
         }
 
         auto* screen = screens.data;
 
         auto wm_protocols = intern_atom(connection, "WM_PROTOCOLS");
-        if (!wm_protocols)
-            return std::unexpected(wm_protocols.error());
+        if (wm_protocols.has_error())
+            return cc::error(wm_protocols.error().message());
 
         auto wm_delete_window = intern_atom(connection, "WM_DELETE_WINDOW");
-        if (!wm_delete_window)
-            return std::unexpected(wm_delete_window.error());
+        if (wm_delete_window.has_error())
+            return cc::error(wm_delete_window.error().message());
 
         auto wm_name = intern_atom(connection, "WM_NAME");
-        if (!wm_name)
-            return std::unexpected(wm_name.error());
+        if (wm_name.has_error())
+            return cc::error(wm_name.error().message());
 
         auto net_wm_name = intern_atom(connection, "_NET_WM_NAME");
-        if (!net_wm_name)
-            return std::unexpected(net_wm_name.error());
+        if (net_wm_name.has_error())
+            return cc::error(net_wm_name.error().message());
 
         auto utf8_string = intern_atom(connection, "UTF8_STRING");
-        if (!utf8_string)
-            return std::unexpected(utf8_string.error());
+        if (utf8_string.has_error())
+            return cc::error(utf8_string.error().message());
 
-        result->m_WmProtocols    = *wm_protocols;
-        result->m_WmDeleteWindow = *wm_delete_window;
+        result->m_WmProtocols    = wm_protocols.value();
+        result->m_WmDeleteWindow = wm_delete_window.value();
         // Allocate a unique X resource ID for the new window.
         // https://xcb.freedesktop.org/manual/group__XCB__Core__API.html#ga3208afc306e3c564435a6ecbaddf80d1
         result->m_Window         = xcb_generate_id(connection);
 
         if (result->m_Window == XCB_WINDOW_NONE)
-            return std::unexpected("failed to allocate an X window id");
+            return cc::error("failed to allocate an X window id");
 
         constexpr std::uint32_t event_mask =
             XCB_EVENT_MASK_KEY_PRESS        |
@@ -459,7 +455,7 @@ namespace vespera::platform {
         if (auto* error = xcb_request_check(connection, create_cookie)) {
             auto message = request_error_message(error);
             std::free(error);
-            return std::unexpected(std::move(message));
+            return cc::error(message);
         }
 
         // Advertise WM_DELETE_WINDOW through the WM_PROTOCOLS window property.
@@ -481,7 +477,7 @@ namespace vespera::platform {
             connection,
             XCB_PROP_MODE_REPLACE,
             result->m_Window,
-            *wm_name,
+            wm_name.value(),
             XCB_ATOM_STRING,
             8,
             static_cast<std::uint32_t>(desc.m_Title.size()),
@@ -494,8 +490,8 @@ namespace vespera::platform {
             connection,
             XCB_PROP_MODE_REPLACE,
             result->m_Window,
-            *net_wm_name,
-            *utf8_string,
+            net_wm_name.value(),
+            utf8_string.value(),
             8,
             static_cast<std::uint32_t>(desc.m_Title.size()),
             desc.m_Title.data()
@@ -510,7 +506,7 @@ namespace vespera::platform {
             auto message = request_error_message(error);
             std::free(error);
 
-            return std::unexpected(std::move(message));
+            return cc::error(message);
         }
 
         result->m_Mapped = true;
@@ -521,12 +517,12 @@ namespace vespera::platform {
         // Check whether flushing exposed a fatal connection error.
         // https://xcb.freedesktop.org/manual/group__XCB__Core__API.html#ga70a6bade94bd2824db552abcf5fbdbe3
         if (const int error = xcb_connection_has_error(connection); error != 0)
-            return std::unexpected(connection_error_message(error));
+            return cc::error(connection_error_message(error));
 
         return Window(std::move(result));
     }
 
-    Window::Window(std::unique_ptr<Impl>&& impl):
+    Window::Window(cc::unique_ptr<Impl>&& impl):
         m_Impl(std::move(impl))
     {
     }
