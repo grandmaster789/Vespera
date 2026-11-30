@@ -74,10 +74,22 @@ int main() {
     // exhaustion returns nullptr / empty span and never underflows
     arena.reset();
     while (arena.try_allocate(100, 1)) {}
-    CC_ASSERT_ALWAYS(arena.bytes_available() < 100, "Expected arena to be nearly full");
+    CC_ASSERT_ALWAYS(arena.bytes_available() < 100,                                 "Expected arena to be nearly full");
     CC_ASSERT_ALWAYS(arena.try_allocate(arena.bytes_available() + 1, 1) == nullptr, "Expected over-allocation to fail");
-    CC_ASSERT_ALWAYS(arena.try_allocate(arena.bytes_available(), 1) != nullptr, "Expected exact fit to succeed");
-    CC_ASSERT_ALWAYS(arena.bytes_available() == 0, "Expected arena to be full");
-    CC_ASSERT_ALWAYS(arena.create<Foo>() == nullptr, "Expected create to fail when full");
-    CC_ASSERT_ALWAYS(arena.create_array<int>(1).empty(), "Expected create_array to fail when full");
+    CC_ASSERT_ALWAYS(arena.try_allocate(arena.bytes_available(), 1) != nullptr,     "Expected exact fit to succeed");
+    CC_ASSERT_ALWAYS(arena.bytes_available() == 0,                                  "Expected arena to be full");
+    CC_ASSERT_ALWAYS(arena.create<Foo>() == nullptr,                                "Expected create to fail when full");
+    CC_ASSERT_ALWAYS(arena.create_array<int>(1).empty(),                            "Expected create_array to fail when full");
+
+    // Padding larger than the remaining space
+    {
+        alignas(16) cc::fixed_array<std::byte, 1024> raw = {};
+        Arena odd(cc::span(raw.data(), 1001)); // end at +1001, not 16-aligned
+
+        CC_ASSERT_ALWAYS(odd.try_allocate(995, 1), "...");
+
+        // cursor at +995, 6 bytes left; aligning to 16 needs 13 bytes of padding
+        CC_ASSERT_ALWAYS(odd.try_allocate(1, 16) == nullptr, "padding past the end must fail");
+        CC_ASSERT_ALWAYS(odd.bytes_available() == 6,         "a failed allocation must not consume space");
+    }
 }
