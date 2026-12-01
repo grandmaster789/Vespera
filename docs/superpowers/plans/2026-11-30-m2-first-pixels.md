@@ -299,20 +299,27 @@ the findings.
           static cc::result<Renderer> create(sg::context_handle ctx, const platform::NativeWindow& window);
           ~Renderer(); // waits for the GPU to go idle before releasing anything
 
+          Renderer             (Renderer&&) noexcept; // needed by cc::result, as in Window
+          Renderer& operator = (Renderer&&) noexcept;
+
           // Acquires, records, submits and presents one frame, then waits until
           // at most buffer_count frames are in flight. That wait paces the loop.
-          // Returns false and does nothing while the window has no area.
+          // Returns false and does nothing while client_size has no area.
+          // client_size: window.client_size() this frame. NativeWindow carries no
+          // size and sg's swapchain has no size getter, so the caller passes it.
           // overlay: ImGui's draw data for this frame (ImGui::GetDrawData() after
           // ImGui::Render()), or nullptr for none. Task 3 passes nullptr; Task 6
           // starts passing it.
-          bool render_frame(ImDrawData* overlay);
+          bool render_frame(tg::vec2i client_size, ImDrawData* overlay);
 
       private:
           struct Impl;
-          std::unique_ptr<Impl> m_Impl;
+          explicit Renderer(cc::unique_ptr<Impl>&& impl);
+          cc::unique_ptr<Impl> m_Impl;
       };
   }
   ```
+  `struct ImDrawData;` is forward-declared in the header; no ImGui include.
 
 **sg facts:**
 - Map `NativeWindow` field by field. Win32: `sg::native_window::from_win32(hwnd)`.
@@ -324,14 +331,30 @@ the findings.
   `advance_epoch()` → `cc::async_blocking_get(ctx->epochs_in_flight_completion(buffer_count))`.
 - Shutdown: `advance_epoch()`, then `cc::async_blocking_get(ctx->idle_completion())`.
 - sg rebuilds the swapchain on resize and on `VK_ERROR_OUT_OF_DATE_KHR` by itself.
+- **Don't call `acquire_backbuffer` at 0×0.** sg only skips the *resize* there; it
+  still calls `vkAcquireNextImageKHR`, and an out-of-date retry would rebuild at the
+  surface's 0×0 extent. Hence the `client_size` check in `render_frame`.
+- `cc::async_blocking_get` requires an ambient scheduler
+  (`clean-core/thread/async.hh:1112`). `main` declares
+  `cc::scoped_async_homes const homes({...})` after `Engine` and before the context,
+  so it outlives every sg object. Order in `main`: `Engine`, homes, window,
+  context, renderer.
+- `sg::create_vulkan_context(vulkan_config)` is declared in
+  `shaped-graphics/backends/vulkan/vulkan_context.hh:1145`. `main` creates it, so
+  `main` sets `enable_validation_layers` (debug builds) and installs the message
+  callback. Any context error: log, then return 77, or 1 under
+  `VESPERA_REQUIRE_GPU=1`.
+- Linux minimise is unverified: an iconified X11 window likely keeps its size, so
+  the 0×0 path may never fire there, and vsync on an unmapped window may not block.
+  The hand check decides.
 - The sg docs `concepts/context.md:62` and `concepts/presentation.md:58-64` show
   an older `advance_epoch(buffer_count)` signature. The code is right, the docs
   are stale.
 
-- [ ] **Step 1:** Implement `Renderer` with a clear to one colour. Enable
-  validation layers in debug builds.
-- [ ] **Step 2:** In `main`: create the context (no device: log and return 77),
-  then the renderer, and call `render_frame()` once per loop pass after the
+- [ ] **Step 1:** Implement `Renderer` with a clear to one colour.
+- [ ] **Step 2:** In `main`: the async homes, then the context with validation
+  layers in debug builds (no device: log and return 77, or 1 under
+  `VESPERA_REQUIRE_GPU=1`), then the renderer, and call `render_frame()` once per loop pass after the
   steps. Remove the M1 sleep and `scoped_scheduler_tick`; while `render_frame()`
   returns false, sleep about 10 ms instead (Review Focus 2).
 - [ ] **Step 3:** CTest (assistant): `SKIP_RETURN_CODE 77` on `game_runs`. Measure

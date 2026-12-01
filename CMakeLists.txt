@@ -115,7 +115,8 @@ if(PROJECT_IS_TOP_LEVEL)
     # Smoke test: the game starts, runs a few steps and exits cleanly.
     # The timeout makes a loop that never exits fail instead of hanging CI.
     add_test(NAME game_runs COMMAND vespera --exit-after-steps 60)
-    set_tests_properties(game_runs PROPERTIES TIMEOUT 10)
+    # 77 = no usable Vulkan device (Windows CI has no driver); CTest reports it as skipped.
+    set_tests_properties(game_runs PROPERTIES TIMEOUT 10 SKIP_RETURN_CODE 77)
 
     # Unit tests: each tests/<dir>/<name>.cpp is its own executable named
     # <dir>_<name> (e.g. tests/core/test_logger.cpp -> core_test_logger).
