@@ -1,0 +1,7 @@
+# LeakSanitizer suppressions, applied to tests that create a Vulkan context.
+#
+# lavapipe (Mesa) allocates once, under pthread_once, while vkCreateInstance loads it.
+# vkDestroyInstance unloads the driver library, so by the time LSan scans at exit the only pointer to that block was in
+# memory that no longer exists: every driver frame in the report is "<unknown module>".
+# Nothing in Vespera or sg is on the allocating path; keep this to vkCreateInstance so a real leak elsewhere still fails.
+leak:vkCreateInstance
