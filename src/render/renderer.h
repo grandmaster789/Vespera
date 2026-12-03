@@ -1,0 +1,47 @@
+#ifndef VESPERA_RENDER_RENDERER_H
+#define VESPERA_RENDER_RENDERER_H
+
+#include <clean-core/memory/unique_ptr.hh>
+#include <clean-core/error/result.hh>
+#include <typed-geometry/linalg/fwd.hh>
+#include <shaped-graphics/fwd.hh>
+
+struct ImDrawData; // ImGui
+
+namespace vespera::platform {
+    class Window;
+}
+
+namespace vespera::render {
+    class Renderer {
+    public:
+        static cc::result<Renderer> create(
+            sg::context_handle      ctx,
+            const platform::Window& window
+        );
+
+        ~Renderer(); // waits for the GPU to go idle before releasing anything
+
+        Renderer           (Renderer&&) noexcept; // needed by cc::result, as in Window
+        Renderer& operator=(Renderer&&) noexcept;
+
+        // Renders a frame:
+        // - Acquire
+        // - Record
+        // - Submit
+        // - Present
+        // - (wait) until at most (buffer_count - 1) frames are in flight
+        //
+        // The loop is paced by the wait
+        //
+        // When client_size has no area, this returns false
+        bool render_frame(tg::vec2i client_size, ImDrawData* overlay);
+
+    private:
+        struct Impl;
+        explicit Renderer(cc::unique_ptr<Impl>&& impl);
+        cc::unique_ptr<Impl> m_Impl;
+    };
+}
+
+#endif

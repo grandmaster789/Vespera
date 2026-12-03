@@ -81,6 +81,10 @@ sudo apt install ninja-build pkgconf libxcb1-dev xvfb mesa-vulkan-drivers
 pipx install uv
 ```
 
+- **Ubuntu 24.04's own `libvulkan-dev` (1.3.275) is too old for sg.** The build fails in `vulkan_raytracing_functions.hh`
+  with `unknown type name 'PFN_vkGetPartitionedAccelerationStructuresBuildSizesNV'` and similar `...NV`/`...KHR`
+  names. Use LunarG's packages as above: `/usr/include/vulkan/vulkan_core.h` should report a `VK_HEADER_VERSION` of
+  313 or newer. After switching, delete the build directory's `CMakeCache.txt` so `find_package(Vulkan)` looks again.
 - **Selecting clang-21 when the default `clang` is older:** a git-ignored `CMakeUserPresets.json` with a preset that
   inherits `linux-clang` and sets `CMAKE_C_COMPILER=clang-21` / `CMAKE_CXX_COMPILER=clang++-21`. The development
   machine uses one named `linux-clang-21`.

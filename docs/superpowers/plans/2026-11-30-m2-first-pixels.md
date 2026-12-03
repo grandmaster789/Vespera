@@ -296,7 +296,8 @@ the findings.
       class Renderer {
       public:
           // ctx comes from outside: sg::create_vulkan_context when flat, sxr in M5.
-          static cc::result<Renderer> create(sg::context_handle ctx, const platform::NativeWindow& window);
+          // Takes the Window, not NativeWindow: xcb also wants the client size.
+          static cc::result<Renderer> create(sg::context_handle ctx, const platform::Window& window);
           ~Renderer(); // waits for the GPU to go idle before releasing anything
 
           Renderer             (Renderer&&) noexcept; // needed by cc::result, as in Window
