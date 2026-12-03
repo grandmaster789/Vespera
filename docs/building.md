@@ -85,6 +85,11 @@ pipx install uv
   with `unknown type name 'PFN_vkGetPartitionedAccelerationStructuresBuildSizesNV'` and similar `...NV`/`...KHR`
   names. Use LunarG's packages as above: `/usr/include/vulkan/vulkan_core.h` should report a `VK_HEADER_VERSION` of
   313 or newer. After switching, delete the build directory's `CMakeCache.txt` so `find_package(Vulkan)` looks again.
+- **`uv` must be on the PATH the build itself sees.** An IDE building through WSL (CLion's WSL toolchain) runs a
+  non-interactive shell, which doesn't read `~/.bashrc`, so a `uv` in `~/.local/bin` fails the shader-package step with
+  `/bin/sh: 1: uv: not found`. The Windows `uv.exe` on the inherited PATH doesn't count. Installing into
+  `/usr/local/bin` avoids it:
+  `curl -LsSf https://astral.sh/uv/install.sh | sudo env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh`.
 - **Selecting clang-21 when the default `clang` is older:** a git-ignored `CMakeUserPresets.json` with a preset that
   inherits `linux-clang` and sets `CMAKE_C_COMPILER=clang-21` / `CMAKE_CXX_COMPILER=clang++-21`. The development
   machine uses one named `linux-clang-21`.

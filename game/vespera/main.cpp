@@ -20,6 +20,12 @@
 constexpr double k_sim_step_secs = 1.0 / 120.0; // aim for 120 fps (placeholder)
 constexpr int    k_exit_no_gpu   = 77;
 
+#ifdef CC_DEBUG
+    constexpr bool k_validation = true;
+#else
+    constexpr bool k_validation = false; // Release and RelWithDebInfo builds
+#endif
+
 cc::result<cc::optional<int>> parse_arg_exit_after_steps(
     int argc,
     char* argv[],
@@ -100,10 +106,8 @@ int main(int argc, char* argv[]) {
     auto client_size = window.client_size();
     CC_LOG_INFO("Window created: {}x{}", client_size[0], client_size[1]);
 
-    static_assert(CC_DEBUG == 0 || CC_DEBUG == 1, "CC_DEBUG should be set for all builds");
-
     sg::backend::vulkan::vulkan_config vk_config;
-    vk_config.enable_validation_layers = !!CC_DEBUG;
+    vk_config.enable_validation_layers = k_validation;
 
     auto ctx_result = sg::create_vulkan_context(vk_config);
 
@@ -114,7 +118,7 @@ int main(int argc, char* argv[]) {
 
     auto ctx = std::move(ctx_result.value());
 
-#if CC_DEBUG
+#ifdef CC_DEBUG
     // ? set_message_callback
 
 #endif
