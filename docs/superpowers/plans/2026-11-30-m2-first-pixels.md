@@ -443,9 +443,9 @@ the findings.
 - `ctx->routines.tick()` once per frame re-initialises render routines after a
   reload (it matters for ImGui in Task 6).
 
-- [ ] **Step 1:** Create the library in the renderer, call `start_hot_reload()`
+- [x] **Step 1:** Create the library in the renderer, call `start_hot_reload()`
   after adding the packages, and call `TrianglePass::refresh` each frame.
-- [ ] **Step 2: Check by hand, on both OSes:**
+- [x] **Step 2: Check by hand, on both OSes:** **Windows checked; WSL waits for a newer Mesa (Task 4).**
   - change the triangle's colour in `triangle.sgl` and save: the window shows the
     new colour within about a second
   - save a syntax error: the old triangle stays, the error is logged once

@@ -1,11 +1,17 @@
 #include "triangle_pass.h"
 #include <utility>
+#include <cstdint>
 #include <vespera_shaders.hh> // generated from SGL; see top-level CMakeLists.txt
 
 #include "clean-core/record/log.hh"
+#include "clean-core/string/string.hh"
+#include "clean-core/string/format.hh"
+#include "clean-core/thread/async.hh"
+
 #include "shaped-graphics/command_list/command_list.hh"
 #include "shaped-graphics/command_list/raster.hh"
 #include "shaped-graphics/context/context.hh"
+
 #include "shaped-shader-library/shader_library.hh"
 
 namespace {
@@ -79,7 +85,7 @@ namespace vespera::render {
             shaders::triangle::main_ps.asset.get()
         })
             if (auto e = stage->last_error(); e.has_value() && !error_string.contains(e.value()))
-                error_string += e.value();
+                error_string += e.value() + "\n";
 
         if (error_string != m_ReportedError) {
             if (!error_string.empty())

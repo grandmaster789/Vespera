@@ -20,7 +20,7 @@ namespace vespera::render {
             sg::pixel_format target_format
         );
 
-        void refresh(sg::context& ctx); // rebuild the pipeline
+        void refresh(sg::context& ctx); // on-demand rebuild of the pipeline when triangle.sgl is reloaded
 
         // clear the target, then draw a triangle into it
         void record(
