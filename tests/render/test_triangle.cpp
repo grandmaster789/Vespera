@@ -1,7 +1,11 @@
-#include "clean-core/platform/environment.hh"
-#include "clean-core/thread/async_thread_pool.hh"
 #include "core/engine.h"
 #include "render/triangle_pass.h"
+
+#include "clean-core/platform/environment.hh"
+#include "clean-core/thread/async_thread_pool.hh"
+#include "clean-core/thread/async.hh"
+#include "clean-core/string/format.hh"
+
 #include "shaped-graphics/backends/vulkan/vulkan_context.hh"
 #include "shaped-shader-library/shader_library.hh"
 #include "shaped-shader-library/compiler/available_compilers.hh"

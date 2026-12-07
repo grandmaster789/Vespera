@@ -1,6 +1,6 @@
 #include "triangle_pass.h"
 #include <utility>
-#include <vespera_shaders.hh> // not part of the regular solution, generated from SGL; see top-level CMakeLists.txt
+#include <vespera_shaders.hh> // generated from SGL; see top-level CMakeLists.txt
 
 #include "shaped-graphics/command_list/command_list.hh"
 #include "shaped-graphics/command_list/raster.hh"
@@ -51,10 +51,10 @@ namespace vespera::render {
             target.cleared(tg::vec4f(0.1f, 0.2f, 0.3f, 1.0f))
         };
 
-        auto pipeline = cmd.raster.render_to(info);
+        auto pass = cmd.raster.render_to(info);
 
-        pipeline.bind_pipeline(*m_PipelineHandle);
-        pipeline.draw({
+        pass.bind_pipeline(*m_PipelineHandle);
+        pass.draw({
             .vertex_range = {
                 .offset = 0,
                 .size   = 3   // 3 vertices; positions from @vertex_index
