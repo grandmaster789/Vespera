@@ -132,16 +132,22 @@ if(PROJECT_IS_TOP_LEVEL)
     target_compile_definitions(vespera PRIVATE VESPERA_VERSION="${PROJECT_VERSION}")
     vespera_target_defaults(vespera)
 
-    # Tests that create a Vulkan context: see tests/lsan.supp for why the suppression exists.
+    # Tests that create a Vulkan context.
+    # - The loader normally unloads the driver at vkDestroyInstance. LeakSanitizer scans at exit, so it then reports
+    #   whatever the driver's unmapped memory still pointed to, with every frame "<unknown module>" (lavapipe's shader
+    #   threads, once the triangle runs shaders). Keeping the driver loaded keeps those pointers visible.
+    # - tests/lsan.supp: the one allocation that was reported before that (see the file).
     set(VesperaGpuTestEnvironment
+        "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1"
         "LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/tests/lsan.supp:print_suppressions=0")
 
     # Smoke test: the game starts, runs a few steps and exits cleanly.
     # The timeout makes a loop that never exits fail instead of hanging CI.
     add_test(NAME game_runs COMMAND vespera --exit-after-steps 60)
     # 77 = no usable Vulkan device (Windows CI has no driver); CTest reports it as skipped.
+    # Timeout: 3.6 s measured on the ASan lane (lavapipe), most of it the first frame's shader compile.
     set_tests_properties(game_runs PROPERTIES
-        TIMEOUT 10
+        TIMEOUT 30
         SKIP_RETURN_CODE 77
         ENVIRONMENT "${VesperaGpuTestEnvironment}"
     )
