@@ -1,11 +1,17 @@
 #include "renderer.h"
+#include "triangle_pass.h"
 
 #include <shaped-graphics/context/context.hh>
 #include <shaped-graphics/present/swapchain.hh>
 #include <shaped-graphics/command_list/command_list.hh>
 #include <shaped-graphics/command_list/raster.hh>
+
+#include <shaped-shader-library/shader_library.hh>
+#include <shaped-shader-library/compiler/available_compilers.hh>
+
 #include <clean-core/thread/async.hh>
 #include <clean-core/string/format.hh>
+#include <clean-core/error/optional.hh>
 
 #include <platform/window.h>
 
@@ -21,8 +27,11 @@ namespace vespera::render {
         }
 
         // NOTE member order is important here
-        sg::context_handle   m_Context;   // declared first so it's destroyed last
-        sg::swapchain_handle m_Swapchain; // std::shared_ptr<sg::swapchain>
+        sg::context_handle   m_Context;       // declared first so it's destroyed last
+        slib::shader_library m_ShaderLibrary; // pipelines' shaders are kept here
+        sg::swapchain_handle m_Swapchain;     // std::shared_ptr<sg::swapchain>
+
+        cc::optional<TrianglePass> m_TrianglePass;
     };
 
     cc::result<Renderer> Renderer::create(
@@ -68,6 +77,15 @@ namespace vespera::render {
         impl->m_Swapchain = std::move(swapchain.value());
         impl->m_Context   = ctx;
 
+        slib::add_available_compilers(impl->m_ShaderLibrary);
+        add_shader_packages(impl->m_ShaderLibrary);
+
+        auto triangle_pass_result = TrianglePass::create(*ctx, impl->m_Swapchain->format());
+        if (!triangle_pass_result.has_value())
+            return cc::error(cc::format("Failed to create TrianglePass: {}", triangle_pass_result.error()));
+
+        impl->m_TrianglePass = std::move(triangle_pass_result.value());
+
         return Renderer(std::move(impl));
     }
 
@@ -93,21 +111,9 @@ namespace vespera::render {
 
         auto render_target = m_Impl->m_Swapchain->acquire_backbuffer();
         auto cmd = m_Impl->m_Context->create_command_list();
-        {
-            float r = 0.1f;
-            float g = 0.2f;
-            float b = 0.3f;
 
-            auto pass = cmd->raster.render_to({
-                .color_targets = {
-                    render_target.cleared(tg::vec4f(r, g, b, 1.0f))
-                },
-                .depth_stencil_target = {},
-                .viewport             = {},
-                .scissor              = {},
-                .target_set           = {},
-            });
-        }
+        m_Impl->m_TrianglePass.value().record(*cmd, render_target);
+
         m_Impl->m_Context->submit_command_list_and_present(
             *m_Impl->m_Swapchain,
             std::move(cmd)

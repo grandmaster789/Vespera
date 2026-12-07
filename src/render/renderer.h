@@ -6,6 +6,7 @@
 #include <typed-geometry/linalg/fwd.hh>
 #include <shaped-graphics/fwd.hh>
 
+
 struct ImDrawData; // ImGui
 
 namespace vespera::platform {
