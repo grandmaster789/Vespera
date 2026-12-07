@@ -394,7 +394,7 @@ the findings.
           // Acquires the pipeline. The shader library must exist and hold the package.
           static cc::result<TrianglePass> create(sg::context& ctx, sg::pixel_format target_format);
 
-          // Re-acquires the pipeline if the shader changed since the last call (Task 5).
+          // Re-acquires the pipeline if the shader changed since the last call (Task 5; not written yet).
           void refresh(sg::context& ctx);
 
           // Clears target and draws the triangle into it.
@@ -404,7 +404,7 @@ the findings.
   ```
   The exact acquire calls come from Task 2's findings.
 
-- [ ] **Step 1: Write the GPU test first.** It fails to build until
+- [x] **Step 1: Write the GPU test first.** It fails to build until
   `TrianglePass` exists. The test: create a Vulkan context (none: return 77, or 1
   under `VESPERA_REQUIRE_GPU=1`), the shader library with the package, and a
   64×64 `bgra8_unorm` target (the kind Task 2 chose); record one frame with
@@ -413,12 +413,12 @@ the findings.
   - the centre pixel has the triangle's colour, the corner pixels the clear
     colour
   - zero validation messages at error level
-- [ ] **Step 2:** Write `triangle.sgl` and `TrianglePass`, and switch the renderer
+- [x] **Step 2:** Write `triangle.sgl` and `TrianglePass`, and switch the renderer
   from its plain clear to `TrianglePass::record`.
-- [ ] **Step 3: Run all tests.** Expected: the GPU test passes locally on both
-  OSes and on the Linux CI lanes, and reports skipped on Windows CI.
-- [ ] **Step 4: Check by hand:** the triangle appears in the window, centred, and
-  stays centred when the Linux window is resized.
+- [x] **Step 3: Run all tests.** Expected: the GPU test passes locally on both
+  OSes and on the Linux CI lanes, and reports skipped on Windows CI. **Passed on Windows and both Linux CI lanes; locally on Linux it waits for the WSL Mesa upgrade. CI: 0.5 s on the ASan lane; `game_runs` 3.6 s, timeout raised to 30.**
+- [x] **Step 4: Check by hand:** the triangle appears in the window, centred, and
+  stays centred when the Linux window is resized. **Windows checked. Linux resize waits for a newer Mesa in WSL: 25.2.8 crashes inside lavapipe once shaders run (see the notes).**
 - [ ] **Step 5: Commit** `render: triangle from SGL`.
 
 ---
