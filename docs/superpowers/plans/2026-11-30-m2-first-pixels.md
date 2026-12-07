@@ -352,25 +352,25 @@ the findings.
   an older `advance_epoch(buffer_count)` signature. The code is right, the docs
   are stale.
 
-- [ ] **Step 1:** Implement `Renderer` with a clear to one colour.
-- [ ] **Step 2:** In `main`: the async homes, then the context with validation
+- [x] **Step 1:** Implement `Renderer` with a clear to one colour.
+- [x] **Step 2:** In `main`: the async homes, then the context with validation
   layers in debug builds (no device: log and return 77, or 1 under
   `VESPERA_REQUIRE_GPU=1`), then the renderer, and call `render_frame()` once per loop pass after the
   steps. Remove the M1 sleep and `scoped_scheduler_tick`; while `render_frame()`
   returns false, sleep about 10 ms instead (Review Focus 2).
-- [ ] **Step 3:** CTest (assistant): `SKIP_RETURN_CODE 77` on `game_runs`. Measure
+- [x] **Step 3:** CTest (assistant): `SKIP_RETURN_CODE 77` on `game_runs`. Measure
   how long `game_runs` takes on the slowest lane (lavapipe under ASan, with
   context creation and runtime shader compiles) and resize its `TIMEOUT 10`,
-  which was sized for a loop without a GPU.
-- [ ] **Step 4: Run all tests.** Expected: everything passes locally; on Windows
+  which was sized for a loop without a GPU. **Measured: 1.05 s on the ASan lane; `TIMEOUT 10` stays** (about 10× headroom). Task 4 revisits it, because the GPU test adds runtime shader compiles.
+- [x] **Step 4: Run all tests.** Expected: everything passes locally; on Windows
   CI `game_runs` reports skipped.
-- [ ] **Step 5: Check by hand:**
+- [x] **Step 5: Check by hand:**
   - the window shows the clear colour, with zero validation messages
   - minimise: CPU use stays low; restore: drawing resumes
   - Linux: resize the window; the clear covers it with no validation errors
   - Escape exits with code 0 and no validation errors at shutdown
   - the 5 s breakpoint stall: the next frame runs at most 8 steps
-- [ ] **Step 6: Commit** `render: Vulkan context, swapchain and clear`.
+- [x] **Step 6: Commit** `render: Vulkan context, swapchain and clear`.
 
 ---
 

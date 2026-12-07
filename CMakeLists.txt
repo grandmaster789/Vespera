@@ -98,6 +98,26 @@ if(PROJECT_IS_TOP_LEVEL)
 
     vespera_target_defaults(vespera_engine)
 
+    # SGL shaders: typed C++ is generated at build time (sgl tool, through uv); SPIR-V is compiled at runtime by slib.
+    # Gives vespera::shaders::package() and vespera::shaders::<file>::pipeline, in <vespera_shaders.hh>.
+    # The generated header is PRIVATE to vespera_engine; code outside it registers the package through
+    # vespera::render::add_shader_packages.
+    sc_add_shader_package(
+        TARGET     vespera_engine
+        NAME       vespera_shaders
+        NAMESPACE  vespera::shaders
+        SOURCE_DIR src/render/shaders
+        LANGUAGE   sgl
+        SHADERS    triangle.sgl:*
+    )
+    # The generated .cc is shaped-core's code, written in its style: designated initializers that leave fields out.
+    # It is compiled as part of vespera_engine, so it inherits Vespera's warnings-as-errors; exempt it from that one.
+    # (The path is the one ShaderPackage.cmake generates into.)
+    set_source_files_properties(
+        "${CMAKE_CURRENT_BINARY_DIR}/shader-packages/vespera_engine/vespera_shaders.cc"
+        PROPERTIES COMPILE_OPTIONS "-Wno-missing-designated-field-initializers"
+    )
+
     # The game. A future game gets its own game/<name>/ and executable.
     add_executable(vespera)
 
@@ -112,15 +132,18 @@ if(PROJECT_IS_TOP_LEVEL)
     target_compile_definitions(vespera PRIVATE VESPERA_VERSION="${PROJECT_VERSION}")
     vespera_target_defaults(vespera)
 
+    # Tests that create a Vulkan context: see tests/lsan.supp for why the suppression exists.
+    set(VesperaGpuTestEnvironment
+        "LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/tests/lsan.supp:print_suppressions=0")
+
     # Smoke test: the game starts, runs a few steps and exits cleanly.
     # The timeout makes a loop that never exits fail instead of hanging CI.
     add_test(NAME game_runs COMMAND vespera --exit-after-steps 60)
     # 77 = no usable Vulkan device (Windows CI has no driver); CTest reports it as skipped.
-    # LSAN_OPTIONS only matters under the ASan preset; see tests/lsan.supp for why the suppression exists.
     set_tests_properties(game_runs PROPERTIES
         TIMEOUT 10
         SKIP_RETURN_CODE 77
-        ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/tests/lsan.supp:print_suppressions=0"
+        ENVIRONMENT "${VesperaGpuTestEnvironment}"
     )
 
     # Unit tests: each tests/<dir>/<name>.cpp is its own executable named
@@ -139,6 +162,15 @@ if(PROJECT_IS_TOP_LEVEL)
         target_link_libraries(${name} PRIVATE vespera_engine)
         vespera_target_defaults(${name})
         add_test(NAME ${name} COMMAND ${name})
+
+        # GPU tests (tests/render/): 77 = no usable Vulkan device, reported as skipped.
+        if(name MATCHES "^render_")
+            set_tests_properties(${name} PROPERTIES
+                TIMEOUT 30
+                SKIP_RETURN_CODE 77
+                ENVIRONMENT "${VesperaGpuTestEnvironment}"
+            )
+        endif()
     endforeach()
 
     # Death tests: each tests/death/<name>.cpp is its own executable that must
