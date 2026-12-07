@@ -20,6 +20,8 @@ namespace vespera::render {
             sg::pixel_format target_format
         );
 
+        void refresh(sg::context& ctx); // rebuild the pipeline
+
         // clear the target, then draw a triangle into it
         void record(
             sg::command_list&             cmd,
@@ -27,9 +29,16 @@ namespace vespera::render {
         ) const;
 
     private:
-        explicit TrianglePass(sg::raster_pipeline_handle pipeline);
+        explicit TrianglePass(
+            sg::raster_pipeline_handle pipeline,
+            sg::pixel_format           target_format,
+            std::uint64_t              build_generation
+        );
 
         sg::raster_pipeline_handle m_PipelineHandle;
+        sg::pixel_format           m_Format;
+        std::uint64_t              m_BuildGeneration;
+        cc::string                 m_ReportedError;
     };
 }
 

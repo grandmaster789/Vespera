@@ -80,6 +80,8 @@ namespace vespera::render {
         slib::add_available_compilers(impl->m_ShaderLibrary);
         add_shader_packages(impl->m_ShaderLibrary);
 
+        impl->m_ShaderLibrary.start_hot_reload();
+
         auto triangle_pass_result = TrianglePass::create(*ctx, impl->m_Swapchain->format());
         if (!triangle_pass_result.has_value())
             return cc::error(cc::format("Failed to create TrianglePass: {}", triangle_pass_result.error()));
@@ -108,6 +110,8 @@ namespace vespera::render {
             client_size[1] <= 0
         )
             return false;
+
+        m_Impl->m_TrianglePass.value().refresh(*m_Impl->m_Context); // possibly hot-reload new shaders
 
         auto render_target = m_Impl->m_Swapchain->acquire_backbuffer();
         auto cmd = m_Impl->m_Context->create_command_list();

@@ -2,10 +2,24 @@
 #include <utility>
 #include <vespera_shaders.hh> // generated from SGL; see top-level CMakeLists.txt
 
+#include "clean-core/record/log.hh"
 #include "shaped-graphics/command_list/command_list.hh"
 #include "shaped-graphics/command_list/raster.hh"
 #include "shaped-graphics/context/context.hh"
 #include "shaped-shader-library/shader_library.hh"
+
+namespace {
+    std::uint64_t stage_generation(const sg::context& ctx) {
+        using namespace vespera::shaders::triangle;
+
+        (void)main_vs->acquire(ctx);
+        (void)main_ps->acquire(ctx);
+
+        return
+            main_vs->generation() +
+            main_ps->generation();
+    }
+}
 
 namespace vespera::render {
     void add_shader_packages(slib::shader_library& shader_lib) {
@@ -17,6 +31,8 @@ namespace vespera::render {
         sg::pixel_format target_format
     ) {
         using shaders::triangle::pipeline;
+
+        const auto generation = stage_generation(ctx);
 
         // compile SGL to SPIR-V on first use, or load it from the blob cache
         auto built = cc::try_async_blocking_get(
@@ -39,7 +55,38 @@ namespace vespera::render {
                 )
             );
 
-        return TrianglePass(built.value());
+        return TrianglePass(built.value(), target_format, generation);
+    }
+
+    void TrianglePass::refresh(sg::context& ctx) {
+        const auto generation = stage_generation(ctx);
+
+        if (generation != m_BuildGeneration) {
+            m_BuildGeneration = generation;
+
+            auto rebuilt = create(ctx, m_Format);
+            if (rebuilt.has_value()) {
+                m_PipelineHandle = rebuilt.value().m_PipelineHandle;
+                CC_LOG_INFO("Triangle.sgl reloaded");
+            }
+            else
+                CC_LOG_ERROR("Failed to rebuild triangle.sgl: {}", rebuilt.error());
+        }
+
+        cc::string error_string;
+        for (const auto* stage: {
+            shaders::triangle::main_vs.asset.get(),
+            shaders::triangle::main_ps.asset.get()
+        })
+            if (auto e = stage->last_error(); e.has_value() && !error_string.contains(e.value()))
+                error_string += e.value();
+
+        if (error_string != m_ReportedError) {
+            if (!error_string.empty())
+                CC_LOG_ERROR("Triangle.sgl doesn't build, keeping the last good shader:\n{}", error_string);
+
+            m_ReportedError = error_string;
+        }
     }
 
     void TrianglePass::record(
@@ -62,8 +109,14 @@ namespace vespera::render {
         });
     }
 
-    TrianglePass::TrianglePass(sg::raster_pipeline_handle pipelineHandle):
-        m_PipelineHandle(std::move(pipelineHandle))
+    TrianglePass::TrianglePass(
+        sg::raster_pipeline_handle pipelineHandle,
+        sg::pixel_format           targetFormat,
+        std::uint64_t              generation
+    ):
+        m_PipelineHandle(std::move(pipelineHandle)),
+        m_Format(targetFormat),
+        m_BuildGeneration(generation)
     {
     }
 }
