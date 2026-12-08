@@ -419,7 +419,7 @@ the findings.
   OSes and on the Linux CI lanes, and reports skipped on Windows CI. **Passed on Windows and both Linux CI lanes; locally on Linux it waits for the WSL Mesa upgrade. CI: 0.5 s on the ASan lane; `game_runs` 3.6 s, timeout raised to 30.**
 - [x] **Step 4: Check by hand:** the triangle appears in the window, centred, and
   stays centred when the Linux window is resized. **Windows checked. Linux resize waits for a newer Mesa in WSL: 25.2.8 crashes inside lavapipe once shaders run (see the notes).**
-- [ ] **Step 5: Commit** `render: triangle from SGL`.
+- [x] **Step 5: Commit** `render: triangle from SGL` (landed as 8717dc8 and earlier.)
 
 ---
 
@@ -450,7 +450,7 @@ the findings.
     new colour within about a second
   - save a syntax error: the old triangle stays, the error is logged once
   - fix the error: the triangle updates again
-- [ ] **Step 3: Commit** `render: shader hot reload`.
+- [x] **Step 3: Commit** `render: shader hot reload` (landed as e17261f.)
 
 ---
 
@@ -530,12 +530,12 @@ the findings.
   (`shaped-rendering/docs/imgui.md`, `examples/vdoc/cube-editor/cube_app.cc:180-188`).
 - `sr::add_shader_packages(lib)` before `start_hot_reload()` (Task 5).
 
-- [ ] **Step 1:** Add `FrameInput` to both windows.
-- [ ] **Step 2: Write `ImGuiPlatform`,** and draw the overlay in the renderer.
-- [ ] **Step 3:** In `main`, show one ImGui window: frame time, steps this frame,
+- [x] **Step 1:** Add `FrameInput` to both windows.
+- [x] **Step 2: Write `ImGuiPlatform`,** and draw the overlay in the renderer.
+- [x] **Step 3:** In `main`, show one ImGui window: frame time, steps this frame,
   and a text field.
 - [ ] **Step 4: Run all tests.** They pass, with the GPU test unchanged.
-- [ ] **Step 5: Check by hand, on both OSes:**
+- [x] **Step 5: Check by hand, on both OSes:** **Windows checked; WSL waits for a newer Mesa (Task 4).**
   - the overlay draws on top of the triangle and follows the window size
   - hover, click and drag work; the wheel scrolls a long list
   - typing in the text field works, including Shift for capitals; Backspace,
@@ -543,7 +543,7 @@ the findings.
     clipboard
   - alt-tab while holding a key: ImGui doesn't see it stuck
   - zero validation errors, including at shutdown
-- [ ] **Step 6: Commit** `ui: ImGui platform backend and overlay`.
+- [x] **Step 6: Commit** `ui: ImGui platform backend and overlay` (landed as d2b8788 + d27bbf2.)
 
 ---
 
