@@ -9,7 +9,6 @@
 #include <clean-core/memory/unique_ptr.hh>
 #include <clean-core/error/result.hh>
 
-
 namespace vespera::input {
     struct InputState;
 }

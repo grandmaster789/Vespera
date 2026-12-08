@@ -139,8 +139,10 @@ int main(int argc, char* argv[]) {
     }
     auto renderer = std::move(renderer_result.value());
 
-    auto game_step = [&window](const InputState& input) {
-        if (input.m_Keyboard[e_Key::escape].m_Pressed)
+    auto game_step = [&window, &imgui](const InputState& input) {
+        if (input.m_Keyboard[e_Key::escape].m_Pressed &&
+            !imgui.wants_keyboard() // don't exit on escape while we're typing in a textfield
+        )
             window.close();
 
         // go through the full input state and report presses, releases, axes and triggers

@@ -337,7 +337,7 @@ namespace vespera::platform {
             if (num_syms == 0 || event->detail < m_MinKeycode)
                 return;
 
-             size_t base = static_cast<size_t>(event->detail - m_MinKeycode) * num_syms;
+            size_t base = static_cast<size_t>(event->detail - m_MinKeycode) * num_syms;
             if (base + num_syms > m_Keysyms.size())
                 return;
 
@@ -349,7 +349,7 @@ namespace vespera::platform {
             )
                 symbol = m_Keysyms[base + 1];
 
-            // keysyms 0x20 - 0x7E, as well as 0xA0 - 0xFF are Laten-1 codepoints; 0x0100'0000 + cp is Unicode
+            // keysyms 0x20 - 0x7E, as well as 0xA0 - 0xFF are Latin-1 codepoints; 0x0100'0000 + cp is Unicode
             char32_t codepoint = 0;
             if (
                 (symbol >= 0x20 && symbol <= 0x7E) ||

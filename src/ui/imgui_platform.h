@@ -2,7 +2,7 @@
 #define VESPERA_UI_IMGUI_PLATFORM_H
 
 #include <typed-geometry/linalg/fwd.hh>
-#include <input/keyboard.h>
+#include "input/keyboard.h"
 
 namespace vespera::input    { struct InputState; }
 namespace vespera::platform { struct FrameInput; }
@@ -18,8 +18,8 @@ namespace vespera::ui {
 
         // send input events, text input, and call ImGui::NewFrame()
         void new_frame(
-            const input::InputState&    inputState,
-            const platform::FrameInput& frameInput,
+            const input::InputState&    input_state,
+            const platform::FrameInput& frame_input,
             tg::vec2i                   display_size,
             double                      delta_secs
         );

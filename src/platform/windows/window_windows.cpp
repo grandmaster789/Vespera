@@ -99,7 +99,7 @@ namespace vespera::platform {
                     // wparam is a UTF-16 character, possibly two char16_t's
                     // - if it's two char16_t's store the high surrogate first and process the low surrogate next
                     auto unit = static_cast<char16_t>(wparam);
-                    if (unit >= 0xD800 && unit <= 0xDFFF) {
+                    if (unit >= 0xD800 && unit <= 0xDBFF) {
                         m_HighSurrogate = unit;
                         return 0;
                     }
@@ -120,7 +120,7 @@ namespace vespera::platform {
                     // add an exception for control characters such as backspace, enter, ctrl+A, etc
                     // as those reach ImGui as key events
                     if (codepoint >= 0x20 &&
-                        codepoint <= 0x7F
+                        codepoint != 0x7F
                     )
                         m_FrameInput.m_Text.push_back(codepoint);
 
