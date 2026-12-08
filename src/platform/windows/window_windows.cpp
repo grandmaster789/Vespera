@@ -74,13 +74,16 @@ namespace vespera::platform {
                 return on_mouse_button(msg);
 
             case WM_MOUSEWHEEL: {
-                if (m_InputState) {
-                    float delta =
-                        static_cast<float>(GET_WHEEL_DELTA_WPARAM(wparam)) /
-                        static_cast<float>(WHEEL_DELTA);
+                // convert wparam to notches
+                float delta =
+                    static_cast<float>(GET_WHEEL_DELTA_WPARAM(wparam)) /
+                    static_cast<float>(WHEEL_DELTA);
 
+                m_FrameInput.m_Wheel += delta;
+
+                if (m_InputState)
                     m_InputState->m_Mouse.m_WheelDelta += delta;
-                }
+
                 return 0;
             }
 
@@ -91,6 +94,41 @@ namespace vespera::platform {
                 m_HasPosition = false;
 
                 return 0;
+
+            case WM_CHAR: {
+                    // wparam is a UTF-16 character, possibly two char16_t's
+                    // - if it's two char16_t's store the high surrogate first and process the low surrogate next
+                    auto unit = static_cast<char16_t>(wparam);
+                    if (unit >= 0xD800 && unit <= 0xDFFF) {
+                        m_HighSurrogate = unit;
+                        return 0;
+                    }
+
+                    // handle low surrogate next
+                    char32_t codepoint = unit;
+                    if (unit >= 0xDC00 && unit <= 0xDFFF) {
+                        if (!m_HighSurrogate)
+                            return 0; // drop a single low surrogate
+
+                        // reconstruct codepoint from high and low surrogates
+                        codepoint = 0x1'0000 +
+                            ((static_cast<char32_t>(m_HighSurrogate) - 0xD800) << 10) +
+                             (unit - 0xDC00);
+                    }
+                    m_HighSurrogate = 0; // at this point any stored high surrogate should have been consumed
+
+                    // add an exception for control characters such as backspace, enter, ctrl+A, etc
+                    // as those reach ImGui as key events
+                    if (codepoint >= 0x20 &&
+                        codepoint <= 0x7F
+                    )
+                        m_FrameInput.m_Text.push_back(codepoint);
+
+                    return 0;
+                }
+
+            case WM_SYSCHAR:
+                return 0; // Alt + letter. We indicate that this is handled, or DefWindowProc will look for a menu and/or beep
 
             default:
                 break;
@@ -110,8 +148,7 @@ namespace vespera::platform {
                 0,         // wMsgFilterMax
                 PM_REMOVE  // wRemoveMsg
             )) {
-                // NOTE TranslateMessage is only needed when we're handling WM_CHAR for text input
-                //TranslateMessage(&msg); // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-translatemessage
+                TranslateMessage(&msg); // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-translatemessage
                 DispatchMessageW(&msg); // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-dispatchmessagew
             }
         }
@@ -205,6 +242,8 @@ namespace vespera::platform {
         bool               m_CloseRequested = false;
         bool               m_HasPosition    = false; // flag that skips the first mouse move event
         input::InputState* m_InputState     = nullptr;
+        FrameInput         m_FrameInput;
+        char16_t           m_HighSurrogate  = 0;
     };
 
     cc::result<Window> Window::create(const WindowDesc& desc) {
@@ -330,6 +369,7 @@ namespace vespera::platform {
 
     void Window::poll_events(input::InputState& is) {
         m_Impl->m_InputState = &is;
+        m_Impl->m_FrameInput = {}; // clear frame inputs
         m_Impl->poll_events();
         m_Impl->m_InputState = nullptr;
     }
@@ -350,6 +390,10 @@ namespace vespera::platform {
             rect.right - rect.left,
             rect.bottom - rect.top
         };
+    }
+
+    const FrameInput& Window::frame_input() const {
+        return m_Impl->m_FrameInput;
     }
 
     NativeWindow Window::native() const {

@@ -98,6 +98,13 @@ void cc::custom::formatter<vespera::input::e_Key>::format(
     case e_Key::left:  out.put("<left>");  break;
     case e_Key::right: out.put("<right>"); break;
 
+    case e_Key::home:      out.put("<home>");      break;
+    case e_Key::end:       out.put("<end>");       break;
+    case e_Key::insert:    out.put("<insert>");    break;
+    case e_Key::del:       out.put("<delete>");    break;
+    case e_Key::page_up:   out.put("<page up>");   break;
+    case e_Key::page_down: out.put("<page down>"); break;
+
     case e_Key::f1:  out.put("<f1>");  break;
     case e_Key::f2:  out.put("<f2>");  break;
     case e_Key::f3:  out.put("<f3>");  break;

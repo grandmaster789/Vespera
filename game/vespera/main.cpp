@@ -4,6 +4,7 @@
 #include "platform/gamepad.h"
 #include "input/input.h"
 #include "render/renderer.h"
+#include "ui/imgui_platform.h"
 
 #include <clean-core/record/log.hh>
 #include <clean-core/record/domain.hh>
@@ -15,7 +16,11 @@
 #include <clean-core/string/string_view.hh>
 #include <clean-core/thread/thread.hh>
 #include <clean-core/thread/async_thread_pool.hh>
+
 #include <shaped-graphics/backends/vulkan/vulkan_context.hh>
+
+#include <imgui/imgui.h>
+#include <imgui/imgui_sc.hh> // InputText with cc::string
 
 constexpr double k_sim_step_secs = 1.0 / 120.0; // aim for 120 fps (placeholder)
 constexpr int    k_exit_no_gpu   = 77;
@@ -56,6 +61,7 @@ int main(int argc, char* argv[]) {
     using vespera::input::e_MouseButton;
     using vespera::input::e_GamepadButton;
     using vespera::render::Renderer;
+    using vespera::ui::ImGuiPlatform;
 
     Engine engine;
 
@@ -117,6 +123,9 @@ int main(int argc, char* argv[]) {
     }
 
     auto ctx = std::move(ctx_result.value());
+
+    ImGuiPlatform imgui;
+    cc::string    ui_text;
 
 #ifdef CC_DEBUG
     // ? set_message_callback
@@ -214,8 +223,30 @@ int main(int argc, char* argv[]) {
             }
         }
 
+        // update the ui
+        {
+            imgui.new_frame(
+                input,
+                window.frame_input(),
+                window.client_size(),
+                now - previous
+            );
+
+            ImGui::Begin("Vespera");
+            ImGui::Text("frame: %.2f ms", (now - previous) * 1000.0);
+            ImGui::Text("steps this frame: %d", num_steps);
+            ImGui::InputText("text", ui_text);
+            if (ImGui::BeginChild("list", ImVec2(0, 150), ImGuiChildFlags_Borders))
+                for (int i = 0; i < 100; ++i)
+                    ImGui::Text("item %d", i);
+            ImGui::EndChild();
+            ImGui::End();
+
+            ImGui::Render();
+        }
+
         // render the frame
-        if (!renderer.render_frame(window.client_size(), nullptr))
+        if (!renderer.render_frame(window.client_size(), ImGui::GetDrawData()))
             cc::this_thread_sleep_secs(0.010); // minimized
 
         previous = now;

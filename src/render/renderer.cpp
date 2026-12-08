@@ -6,6 +6,9 @@
 #include <shaped-graphics/command_list/command_list.hh>
 #include <shaped-graphics/command_list/raster.hh>
 
+#include <shaped-rendering/imgui_routine.hh>
+#include <shaped-rendering/shaders.hh>
+
 #include <shaped-shader-library/shader_library.hh>
 #include <shaped-shader-library/compiler/available_compilers.hh>
 
@@ -79,6 +82,7 @@ namespace vespera::render {
 
         slib::add_available_compilers(impl->m_ShaderLibrary);
         add_shader_packages(impl->m_ShaderLibrary);
+        sr::add_shader_packages(impl->m_ShaderLibrary);
 
         impl->m_ShaderLibrary.start_hot_reload();
 
@@ -104,7 +108,7 @@ namespace vespera::render {
         tg::vec2i   client_size,
         ImDrawData* overlay
     ) {
-        (void) overlay;
+        (void)m_Impl->m_Context->routines.tick(); // start render routines (ImGui)
 
         if (client_size[0] <= 0 ||
             client_size[1] <= 0
@@ -117,6 +121,18 @@ namespace vespera::render {
         auto cmd = m_Impl->m_Context->create_command_list();
 
         m_Impl->m_TrianglePass.value().record(*cmd, render_target);
+
+        if (overlay) {
+            const auto frame = sr::imgui_routine::prepare(*cmd, overlay);
+
+            sg::rendering_info info;
+            info.color_targets = {
+                render_target.preserved() // keep the triangle
+            };
+
+            auto pass = cmd->raster.render_to(info);
+            (void)sr::imgui_routine::execute(pass, frame); // declines while its shaders are still compiling
+        }
 
         m_Impl->m_Context->submit_command_list_and_present(
             *m_Impl->m_Swapchain,

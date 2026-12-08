@@ -66,6 +66,13 @@ namespace vespera::input {
             case 0xE04B: return e_Key::left;
             case 0xE04D: return e_Key::right;
 
+            case 0xE047: return e_Key::home;
+            case 0xE04F: return e_Key::end;
+            case 0XE052: return e_Key::insert;
+            case 0XE053: return e_Key::del;
+            case 0XE049: return e_Key::page_up;
+            case 0XE051: return e_Key::page_down;
+
             case 0x003B: return e_Key::f1;
             case 0x003C: return e_Key::f2;
             case 0x003D: return e_Key::f3;
