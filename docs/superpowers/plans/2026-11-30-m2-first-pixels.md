@@ -534,7 +534,7 @@ the findings.
 - [x] **Step 2: Write `ImGuiPlatform`,** and draw the overlay in the renderer.
 - [x] **Step 3:** In `main`, show one ImGui window: frame time, steps this frame,
   and a text field.
-- [ ] **Step 4: Run all tests.** They pass, with the GPU test unchanged.
+- [x] **Step 4: Run all tests.** They pass, with the GPU test unchanged. CI green on all lanes.
 - [x] **Step 5: Check by hand, on both OSes:** **Windows checked; WSL waits for a newer Mesa (Task 4).**
   - the overlay draws on top of the triangle and follows the window size
   - hover, click and drag work; the wheel scrolls a long list
@@ -553,7 +553,7 @@ the findings.
 - Create: `docs/blog/notes/m2.md`. Add to it during Tasks 1-6, not after.
 - Create: `docs/blog/002-first-pixels.md`
 
-- [ ] **Step 1:** Keep notes as each task lands. Likely material:
+- [x] **Step 1:** Keep notes as each task lands. Likely material:
   - what a frame is in sg: acquire, record, present, epochs
   - why the renderer takes its context from outside
   - SGL compiled at runtime, and what hot reload costs to support
