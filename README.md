@@ -8,7 +8,8 @@ Some goals of the project:
 
 Build instructions:
 - Clone with submodules: `git clone --recursive https://github.com/grandmaster789/vespera`, or `git submodule update --init --recursive` afterwards.
-- Windows: run from a "Developer PowerShell for VS 2022"; shaped-core's `ConfigureEnvironment` checks for it. Clang 19+ (the VS-bundled clang-cl works).
-- Linux: Clang 19 or newer (CI uses 21), plus `pkg-config` and `libxcb1-dev`. If the default `clang` is older, select a newer one in a git-ignored `CMakeUserPresets.json` that inherits a preset and sets `CMAKE_C_COMPILER`/`CMAKE_CXX_COMPILER`.
+- Install the tools for your platform: Clang 19+, CMake, Ninja, `uv` and the Vulkan SDK/packages. [docs/building.md](docs/building.md) lists exactly what, why, and the versions known to work, per platform.
+- Once per checkout: `uv run extern/shaped-core/extern/sqlite/fetch-sqlite.py`
+- Windows: configure from a VS developer shell; shaped-core's `ConfigureEnvironment` checks for it.
 - Presets: `win-clang`, `linux-clang`, `linux-clang-asan`.
 - Build and test: `cmake --preset <name> && cmake --build --preset <name> && ctest --preset <name>`

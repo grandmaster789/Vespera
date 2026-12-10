@@ -3,15 +3,33 @@
 #include "platform/window.h"
 #include "platform/gamepad.h"
 #include "input/input.h"
+#include "render/renderer.h"
+#include "ui/imgui_platform.h"
 
 #include <clean-core/record/log.hh>
 #include <clean-core/record/domain.hh>
-#include <clean-core/thread/thread.hh>
 #include <clean-core/common/time.hh>
 #include <clean-core/error/optional.hh>
 #include <clean-core/error/result.hh>
+#include <clean-core/platform/environment.hh>
 #include <clean-core/string/from_string.hh>
 #include <clean-core/string/string_view.hh>
+#include <clean-core/thread/thread.hh>
+#include <clean-core/thread/async_thread_pool.hh>
+
+#include <shaped-graphics/backends/vulkan/vulkan_context.hh>
+
+#include <imgui/imgui.h>
+#include <imgui/imgui_sc.hh> // InputText with cc::string
+
+constexpr double k_sim_step_secs = 1.0 / 120.0; // aim for 120 fps (placeholder)
+constexpr int    k_exit_no_gpu   = 77;
+
+#ifdef CC_DEBUG
+    constexpr bool k_validation = true;
+#else
+    constexpr bool k_validation = false; // Release and RelWithDebInfo builds
+#endif
 
 cc::result<cc::optional<int>> parse_arg_exit_after_steps(
     int argc,
@@ -42,8 +60,12 @@ int main(int argc, char* argv[]) {
     using vespera::input::e_Key;
     using vespera::input::e_MouseButton;
     using vespera::input::e_GamepadButton;
+    using vespera::render::Renderer;
+    using vespera::ui::ImGuiPlatform;
 
     Engine engine;
+
+    const cc::scoped_async_homes homes; // use default settings (auto-assign compute_workers, no io_workers, don't linger)
 
     cc::rec::g_default_domain.set_enabled(cc::rec::level::debug, true); // enable debug logging for the default domain
 
@@ -66,7 +88,13 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    constexpr double k_sim_step_secs = 1.0 / 120.0; // aim for 120 fps (placeholder)
+    // read from the environment
+    const auto require_gpu = cc::environment_variable("VESPERA_REQUIRE_GPU");
+    const int exit_no_gpu =
+        require_gpu.has_value() &&
+        require_gpu.value() == "1" ?
+        1 :
+        k_exit_no_gpu;
 
     WindowDesc desc;
     auto window_create_result = Window::create(desc);
@@ -84,8 +112,37 @@ int main(int argc, char* argv[]) {
     auto client_size = window.client_size();
     CC_LOG_INFO("Window created: {}x{}", client_size[0], client_size[1]);
 
-    auto game_step = [&window](const InputState& input) {
-        if (input.m_Keyboard[e_Key::escape].m_Pressed)
+    sg::backend::vulkan::vulkan_config vk_config;
+    vk_config.enable_validation_layers = k_validation;
+
+    auto ctx_result = sg::create_vulkan_context(vk_config);
+
+    if (!ctx_result.has_value()) {
+        CC_LOG_ERROR("Failed to create vulkan context: {}", ctx_result.error());
+        return exit_no_gpu; // bit of an assumption here, but probable
+    }
+
+    auto ctx = std::move(ctx_result.value());
+
+    ImGuiPlatform imgui;
+    cc::string    ui_text;
+
+#ifdef CC_DEBUG
+    // ? set_message_callback
+
+#endif
+
+    auto renderer_result = Renderer::create(ctx, window);
+    if (!renderer_result.has_value()) {
+        CC_LOG_ERROR("Failed to create Renderer: {}", renderer_result.error());
+        return 1;
+    }
+    auto renderer = std::move(renderer_result.value());
+
+    auto game_step = [&window, &imgui](const InputState& input) {
+        if (input.m_Keyboard[e_Key::escape].m_Pressed &&
+            !imgui.wants_keyboard() // don't exit on escape while we're typing in a textfield
+        )
             window.close();
 
         // go through the full input state and report presses, releases, axes and triggers
@@ -145,9 +202,6 @@ int main(int argc, char* argv[]) {
 
     double previous = cc::current_time_steady_secs();
 
-    // this is temporary - in milestone 2 we'll pace the loop using vsync instead
-    cc::scoped_scheduler_tick ticker; // makes the os scheduler tick at a finer resolution
-
     while (!window.close_requested()) {
         double now = cc::current_time_steady_secs();
 
@@ -156,6 +210,7 @@ int main(int argc, char* argv[]) {
 
         int num_steps = stepper.advance(now - previous);
 
+        // simulation steps
         for (int i = 0; i < num_steps; ++i) {
             game_step(input);
 
@@ -170,8 +225,33 @@ int main(int argc, char* argv[]) {
             }
         }
 
+        // update the ui
+        {
+            imgui.new_frame(
+                input,
+                window.frame_input(),
+                window.client_size(),
+                now - previous
+            );
+
+            ImGui::Begin("Vespera");
+            ImGui::Text("frame: %.2f ms", (now - previous) * 1000.0);
+            ImGui::Text("steps this frame: %d", num_steps);
+            ImGui::InputText("text", ui_text);
+            if (ImGui::BeginChild("list", ImVec2(0, 150), ImGuiChildFlags_Borders))
+                for (int i = 0; i < 100; ++i)
+                    ImGui::Text("item %d", i);
+            ImGui::EndChild();
+            ImGui::End();
+
+            ImGui::Render();
+        }
+
+        // render the frame
+        if (!renderer.render_frame(window.client_size(), ImGui::GetDrawData()))
+            cc::this_thread_sleep_secs(0.010); // minimized
+
         previous = now;
-        cc::this_thread_sleep_secs(k_sim_step_secs * (1.0 - stepper.alpha()));
     }
 
     return 0;

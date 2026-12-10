@@ -53,8 +53,20 @@ if(PROJECT_IS_TOP_LEVEL)
             "extern/shaped-core is empty: the repository was cloned without its submodules.\n"
             "Run: git submodule update --init --recursive")
     endif()
-    set(SC_LIBRARIES "clean-core;typed-geometry")
+    #   shaped-rendering brings sg, the shader library, SGL and Dear ImGui
+    #   SC_BUILD_TOOLS   builds the `sgl` tool, which sc_add_shader_package runs at build time
+    #                    (EXCLUDE_FROM_ALL still keeps the other tools out of the build)
+    set(SC_LIBRARIES "clean-core;typed-geometry;shaped-rendering")
+    set(SC_BUILD_TOOLS ON)
     add_subdirectory(extern/shaped-core EXCLUDE_FROM_ALL SYSTEM)
+
+    # sg adds its Vulkan backend only when find_package(Vulkan) succeeds, and says so with a
+    # status message alone. Vespera renders through Vulkan, so a missing SDK stops here.
+    if(NOT TARGET shaped-graphics-vulkan)
+        message(FATAL_ERROR
+            "shaped-core built without its Vulkan backend: the Vulkan SDK (headers and loader) was not found.\n"
+            "Windows: install the LunarG Vulkan SDK. Linux: sudo apt install libvulkan-dev")
+    endif()
 
     # The engine: everything reusable across games lives in src/.
     add_library(vespera_engine)
@@ -73,7 +85,7 @@ if(PROJECT_IS_TOP_LEVEL)
 
     target_sources(vespera_engine PRIVATE ${VesperaEngineSources})
     target_include_directories(vespera_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_link_libraries(vespera_engine PUBLIC clean-core typed-geometry)
+    target_link_libraries(vespera_engine PUBLIC clean-core typed-geometry shaped-rendering shaped-graphics-vulkan)
 
     if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
         # xinput.lib is XInput 1.4, which ships with Windows 8 and later.
@@ -85,6 +97,26 @@ if(PROJECT_IS_TOP_LEVEL)
     endif()
 
     vespera_target_defaults(vespera_engine)
+
+    # SGL shaders: typed C++ is generated at build time (sgl tool, through uv); SPIR-V is compiled at runtime by slib.
+    # Gives vespera::shaders::package() and vespera::shaders::<file>::pipeline, in <vespera_shaders.hh>.
+    # The generated header is PRIVATE to vespera_engine; code outside it registers the package through
+    # vespera::render::add_shader_packages.
+    sc_add_shader_package(
+        TARGET     vespera_engine
+        NAME       vespera_shaders
+        NAMESPACE  vespera::shaders
+        SOURCE_DIR src/render/shaders
+        LANGUAGE   sgl
+        SHADERS    triangle.sgl:*
+    )
+    # The generated .cc is shaped-core's code, written in its style: designated initializers that leave fields out.
+    # It is compiled as part of vespera_engine, so it inherits Vespera's warnings-as-errors; exempt it from that one.
+    # (The path is the one ShaderPackage.cmake generates into.)
+    set_source_files_properties(
+        "${CMAKE_CURRENT_BINARY_DIR}/shader-packages/vespera_engine/vespera_shaders.cc"
+        PROPERTIES COMPILE_OPTIONS "-Wno-missing-designated-field-initializers"
+    )
 
     # The game. A future game gets its own game/<name>/ and executable.
     add_executable(vespera)
@@ -100,10 +132,25 @@ if(PROJECT_IS_TOP_LEVEL)
     target_compile_definitions(vespera PRIVATE VESPERA_VERSION="${PROJECT_VERSION}")
     vespera_target_defaults(vespera)
 
+    # Tests that create a Vulkan context.
+    # - The loader normally unloads the driver at vkDestroyInstance. LeakSanitizer scans at exit, so it then reports
+    #   whatever the driver's unmapped memory still pointed to, with every frame "<unknown module>" (lavapipe's shader
+    #   threads, once the triangle runs shaders). Keeping the driver loaded keeps those pointers visible.
+    # - tests/lsan.supp: the one allocation that was reported before that (see the file).
+    set(VesperaGpuTestEnvironment
+        "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1"
+        "LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/tests/lsan.supp:print_suppressions=0")
+
     # Smoke test: the game starts, runs a few steps and exits cleanly.
     # The timeout makes a loop that never exits fail instead of hanging CI.
     add_test(NAME game_runs COMMAND vespera --exit-after-steps 60)
-    set_tests_properties(game_runs PROPERTIES TIMEOUT 10)
+    # 77 = no usable Vulkan device (Windows CI has no driver); CTest reports it as skipped.
+    # Timeout: 3.6 s measured on the ASan lane (lavapipe), most of it the first frame's shader compile.
+    set_tests_properties(game_runs PROPERTIES
+        TIMEOUT 30
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "${VesperaGpuTestEnvironment}"
+    )
 
     # Unit tests: each tests/<dir>/<name>.cpp is its own executable named
     # <dir>_<name> (e.g. tests/core/test_logger.cpp -> core_test_logger).
@@ -121,6 +168,15 @@ if(PROJECT_IS_TOP_LEVEL)
         target_link_libraries(${name} PRIVATE vespera_engine)
         vespera_target_defaults(${name})
         add_test(NAME ${name} COMMAND ${name})
+
+        # GPU tests (tests/render/): 77 = no usable Vulkan device, reported as skipped.
+        if(name MATCHES "^render_")
+            set_tests_properties(${name} PROPERTIES
+                TIMEOUT 30
+                SKIP_RETURN_CODE 77
+                ENVIRONMENT "${VesperaGpuTestEnvironment}"
+            )
+        endif()
     endforeach()
 
     # Death tests: each tests/death/<name>.cpp is its own executable that must

@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <cstdlib>
+#include <vector>
 
 #include "../window.h"
 #include "input/input.h"
@@ -122,6 +123,8 @@ namespace vespera::platform {
                         {
                             (void)m_PendingEvents.pop_front(); // intentionally drop the event
 
+                            append_text(next);
+
                             free(next);
                             free(event);
 
@@ -200,6 +203,7 @@ namespace vespera::platform {
             }
 
             case XCB_KEY_PRESS:
+                append_text(reinterpret_cast<const xcb_key_press_event_t*>(event));
                 on_key(reinterpret_cast<const xcb_key_press_event_t*>(event), true);
                 break;
 
@@ -273,6 +277,10 @@ namespace vespera::platform {
                 break;
             }
 
+            case XCB_MAPPING_NOTIFY:
+                load_keyboard_map(); // user switched layouts
+                break;
+
             default:
                 break;
             }
@@ -296,6 +304,65 @@ namespace vespera::platform {
                 m_InputState->m_Keyboard[key.value()].release();
         }
 
+        void load_keyboard_map() {
+            // https://xcb.freedesktop.org/manual/group__XCB____API.html (GetKeyboardMapping)
+            const xcb_setup_t* setup = xcb_get_setup(m_Connection);
+            auto cookie = xcb_get_keyboard_mapping(
+                m_Connection,
+                setup->min_keycode,
+                static_cast<uint8_t>(setup->max_keycode - setup->min_keycode + 1)
+            );
+
+            auto* reply = xcb_get_keyboard_mapping_reply(m_Connection, cookie, nullptr);
+            if (!reply)
+                return; // no text input (keys will still work)
+
+            auto* syms         = xcb_get_keyboard_mapping_keysyms(reply);
+            auto  keysym_count = xcb_get_keyboard_mapping_keysyms_length(reply);
+
+            m_Keysyms.assign(syms, syms + keysym_count);
+            m_MinKeycode        = setup->min_keycode;
+            m_KeysymsPerKeycode = reply->keysyms_per_keycode;
+
+            free(reply);
+        }
+
+        // NOTE this is slightly simplified and doesn't handle caps lock
+        void append_text(const xcb_key_press_event_t* event) {
+            if (event->event != m_Window ||
+                (event->state & (XCB_MOD_MASK_CONTROL | XCB_MOD_MASK_1))) // ctrl / alt shortcuts aren't text
+                return;
+
+            size_t num_syms = m_KeysymsPerKeycode;
+            if (num_syms == 0 || event->detail < m_MinKeycode)
+                return;
+
+            size_t base = static_cast<size_t>(event->detail - m_MinKeycode) * num_syms;
+            if (base + num_syms > m_Keysyms.size())
+                return;
+
+            // column 0 is the plain keysym, and column 1 the shifted one
+            xcb_keysym_t symbol = m_Keysyms[base];
+            if ((event->state & XCB_MOD_MASK_SHIFT) &&
+                num_syms > 1 &&
+                !!m_Keysyms[base + 1]
+            )
+                symbol = m_Keysyms[base + 1];
+
+            // keysyms 0x20 - 0x7E, as well as 0xA0 - 0xFF are Latin-1 codepoints; 0x0100'0000 + cp is Unicode
+            char32_t codepoint = 0;
+            if (
+                (symbol >= 0x20 && symbol <= 0x7E) ||
+                (symbol >= 0xA0 && symbol <= 0xFF)
+            )
+                codepoint = symbol;
+            else if ((symbol & 0xFF00'0000) == 0x0100'0000)
+                codepoint = symbol & 0x00FF'FFFF;
+
+            if (codepoint >= 0x20)
+                m_FrameInput.m_Text.push_back(codepoint);
+        }
+
         xcb_connection_t* m_Connection     = nullptr;
         xcb_window_t      m_Window         = XCB_WINDOW_NONE;
         xcb_atom_t        m_WmProtocols    = XCB_ATOM_NONE;
@@ -303,12 +370,16 @@ namespace vespera::platform {
 
         cc::ringbuffer<xcb_generic_event_t*> m_PendingEvents;
 
-        int                m_Width          = 0;
-        int                m_Height         = 0;
-        bool               m_Mapped         = false;
-        bool               m_CloseRequested = false;
-        bool               m_HasPosition    = false; // skips the first mouse-motion delta
-        input::InputState* m_InputState     = nullptr;
+        int                       m_Width          = 0;
+        int                       m_Height         = 0;
+        bool                      m_Mapped         = false;
+        bool                      m_CloseRequested = false;
+        bool                      m_HasPosition    = false; // skips the first mouse-motion delta
+        input::InputState*        m_InputState     = nullptr;
+        FrameInput                m_FrameInput;
+        std::vector<xcb_keysym_t> m_Keysyms;
+        uint8_t                   m_MinKeycode        = 0;
+        uint8_t                   m_KeysymsPerKeycode = 0;
     };
 
     cc::result<Window> Window::create(const WindowDesc& desc) {
@@ -520,6 +591,9 @@ namespace vespera::platform {
         if (const int error = xcb_connection_has_error(connection); error != 0)
             return cc::error(connection_error_message(error));
 
+        // load the keyboard map so that we can handle text input
+        result->load_keyboard_map();
+
         return Window(std::move(result));
     }
 
@@ -534,6 +608,7 @@ namespace vespera::platform {
 
     void Window::poll_events(input::InputState& is) {
         m_Impl->m_InputState = &is;
+        m_Impl->m_FrameInput = {};
         m_Impl->poll_events();
         m_Impl->m_InputState = nullptr;
     }
@@ -554,6 +629,10 @@ namespace vespera::platform {
             m_Impl->m_Width,
             m_Impl->m_Height
         };
+    }
+
+    const FrameInput& Window::frame_input() const {
+        return m_Impl->m_FrameInput;
     }
 
     NativeWindow Window::native() const {
