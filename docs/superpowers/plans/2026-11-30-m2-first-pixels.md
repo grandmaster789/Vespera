@@ -559,9 +559,9 @@ the findings.
   - SGL compiled at runtime, and what hot reload costs to support
   - ImGui's platform/renderer split, and why change events instead of state
   - the cold build time with the graphics libraries
-- [ ] **Step 2:** The owner drafts the post. The assistant fact-checks it, and
+- [x] **Step 2:** The owner drafts the post. The assistant fact-checks it, and
   adds a diagram if one helps, such as one frame's data flow.
-- [ ] **Step 3: Commit** `docs: M2 notes and blog post`.
+- [x] **Step 3: Commit** `docs: M2 notes and blog post`.
 
 ---
 

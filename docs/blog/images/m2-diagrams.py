@@ -427,7 +427,7 @@ def build_m2_hot_reload(drawio_path, png_path):
     d.vertex("Vespera: staged SGL hot reload across threads", TITLE, 30, 10, 1180, 38)
 
     lane1 = d.vertex("Build time &amp; file-watcher thread (slib::shader_library)", GROUP + "fillColor=#F7F8FA;strokeColor=#D5DAE1;", 30, 60, 1180, 175)
-    lane2 = d.vertex("Render thread: TrianglePass::refresh(*ctx) each frame", GROUP + "fillColor=#F6F9FF;strokeColor=#9DB8F2;", 30, 260, 1180, 330)
+    lane2 = d.vertex("Render thread: TrianglePass::refresh(*ctx) each frame", GROUP + "fillColor=#F6F9FF;strokeColor=#9DB8F2;", 30, 260, 1180, 240)
 
     b1 = d.vertex("<b>triangle.sgl</b><br><small>edited &amp; saved on disk</small>", STEP, 25, 48, 220, 68, lane1)
     b2 = d.vertex("<b>slib watcher thread</b><br><small>Windows: OS file notification<br>Linux: 200 ms poll</small>", STEP, 295, 48, 260, 68, lane1)
@@ -438,33 +438,34 @@ def build_m2_hot_reload(drawio_path, png_path):
     d.edge(FLOW, b2, b3, "", lane1)
     d.edge(FLOW, b3, b4, "", lane1)
 
-    r1 = d.vertex("<b>1. Acquire both stages</b><br><font face='Courier New'>main_vs-&gt;acquire(ctx)</font><br><font face='Courier New'>main_ps-&gt;acquire(ctx)</font><br><small>applies staged reload &amp; bumps generation()</small>",
-                  STEP, 25, 52, 290, 92, lane2)
-    r2 = d.vertex("generation sum<br>!= m_BuildGeneration ?", DECISION, 360, 52, 210, 92, lane2)
-    r3 = d.vertex("<b>2. Re-acquire pipeline</b><br><font face='Courier New'>ctx.cached.acquire_raster_pipeline(...)</font><br><small>content-keyed cache builds new pipeline;<br>replaces handle while old epochs finish</small>",
-                  TERMINAL, 620, 52, 315, 92, lane2)
-    r4 = d.vertex("<b>Keep current pipeline</b><br><small>lookup only; no rebuild</small>",
-                   STEP, 620, 190, 240, 68, lane2)
-    r5 = d.vertex("<b>3. Check stage->last_error()</b><br><small>if non-empty and != m_ReportedError:<br>log error <b>once</b>, keep last good triangle</small>",
-                  WARN, 910, 182, 245, 84, lane2)
+    r1 = d.vertex("<b>1. Acquire both stages</b><br><font face='Courier New'>main_vs-&gt;acquire(ctx)<br>main_ps-&gt;acquire(ctx)</font><br><small>applies a staged reload &amp; bumps generation()</small>",
+                  STEP, 25, 55, 280, 92, lane2)
+    r2 = d.vertex("generation sum<br>!= m_BuildGeneration ?", DECISION, 350, 51, 200, 100, lane2)
+    r3 = d.vertex("<b>2a. Re-acquire raster pipeline</b><br><font face='Courier New'>ctx.cached.acquire_raster_pipeline(...)</font><br><small>content-keyed cache returns the new pipeline;<br>old handle replaced while epochs finish</small>",
+                  TERMINAL, 595, 36, 330, 80, lane2)
+    r4 = d.vertex("<b>2b. Keep current pipeline</b><br><small>lookup only; no rebuild</small>",
+                  STEP, 595, 140, 330, 64, lane2)
+    r5 = d.vertex("<b>3. Every frame, either way:</b><br>check <font face='Courier New'>last_error()</font> on both stages; log a new error <b>once</b>, keep the last good pipeline",
+                  WARN, 970, 60, 185, 130, lane2)
 
-    d.edge(DASH, b4, r1, "read inside acquire()")
+    d.edge(DASH, b4, r1, "staged state promoted inside acquire()")
     d.edge(FLOW, r1, r2, "", lane2)
-    d.edge(FLOW + "fontColor=#1E7F3E;", r2, r3, "yes (good edit)", lane2)
-    d.edge(FLOW + "fontColor=#5A626E;", r2, r4, "no", lane2)
-    d.edge(FLOW, r4, r5, "broken edit", lane2)
+    d.edge(FLOW + "fontColor=#1E7F3E;", r2, r3, "yes", lane2)
+    d.edge(FLOW, r2, r4, "no", lane2)
+    d.edge(FLOW, r3, r5, "", lane2)
+    d.edge(FLOW, r4, r5, "", lane2)
 
     d.vertex("Why acquire() runs every frame: a stage's generation() only advances inside acquire(). "
              "TrianglePass::create also reads the generation before acquiring the pipeline so an edit landing mid-build is caught on the next frame.",
-             LEGEND, 30, 605, 1180, 40)
+             LEGEND, 30, 515, 1180, 40)
     d.write(drawio_path, "M2 shader hot reload")
 
     # Render 2x PNG
-    c = Canvas(1240, 655)
+    c = Canvas(1240, 575)
     c.title("Vespera: staged SGL hot reload across threads", 30, 10, 1180, 38)
 
     c.group_box("1. File watcher thread (slib::shader_library::start_hot_reload)", 30, 60, 1180, 175, "#F7F8FA", "#D5DAE1", "#EEF1F6")
-    c.group_box("2. Render thread: TrianglePass::refresh(*ctx) each frame", 30, 260, 1180, 330, "#F6F9FF", "#9DB8F2", "#E6F0FF")
+    c.group_box("2. Render thread: TrianglePass::refresh(*ctx) each frame", 30, 260, 1180, 240, "#F6F9FF", "#9DB8F2", "#E6F0FF")
 
     c.rounded_box([
         ("triangle.sgl", "mono", 14, True, "#1B1F24"),
@@ -492,42 +493,45 @@ def build_m2_hot_reload(drawio_path, png_path):
 
     # Lane 2 boxes
     c.rounded_box([
-        ("1. Acquire both stages every frame", "sans", 13.5, True, "#1B1F24"),
-        ("main_vs->acquire(ctx); main_ps->acquire(ctx)", "mono", 11.5, False, "#1B1F24"),
-        ("applies staged reload & bumps generation()", "sans", 12, False, "#5A626E"),
-    ], 55, 315, 315, 92)
+        ("1. Acquire both stages", "sans", 13.5, True, "#1B1F24"),
+        ("main_vs->acquire(ctx)", "mono", 11.5, False, "#1B1F24"),
+        ("main_ps->acquire(ctx)", "mono", 11.5, False, "#1B1F24"),
+        ("applies a staged reload & bumps generation()", "sans", 12, False, "#5A626E"),
+    ], 55, 315, 280, 92)
     c.diamond([
         ("generation sum !=", "sans", 12.5, True, "#1B1F24"),
         ("m_BuildGeneration ?", "mono", 12, True, "#1B1F24"),
-    ], 415, 311, 220, 100)
+    ], 380, 311, 200, 100)
     c.rounded_box([
-        ("2. Re-acquire raster pipeline", "sans", 13.5, True, "#1B1F24"),
-        ("ctx.cached.acquire_raster_pipeline(pipeline, ...)", "mono", 11.5, False, "#1B1F24"),
-        ("content-keyed cache returns new pipeline;", "sans", 12, False, "#5A626E"),
+        ("2a. Re-acquire raster pipeline", "sans", 13.5, True, "#1B1F24"),
+        ("ctx.cached.acquire_raster_pipeline(...)", "mono", 11.5, False, "#1B1F24"),
+        ("content-keyed cache returns the new pipeline;", "sans", 12, False, "#5A626E"),
         ("old handle replaced while epochs finish", "sans", 12, False, "#5A626E"),
-    ], 700, 315, 485, 92, fill="#E7F6EC", stroke="#8BCB9F", radius=16)
-
+    ], 625, 296, 330, 84, fill="#E7F6EC", stroke="#8BCB9F", radius=16)
     c.rounded_box([
-        ("Keep current pipeline", "sans", 13.5, True, "#1B1F24"),
-        ("fast lookup only; last good triangle stays on screen", "sans", 12, False, "#5A626E"),
-    ], 415, 465, 340, 74)
+        ("2b. Keep current pipeline", "sans", 13.5, True, "#1B1F24"),
+        ("lookup only; no rebuild", "sans", 12, False, "#5A626E"),
+    ], 625, 400, 330, 64)
     c.note_box([
-        ("3. Check stage->last_error() on both stages:", "sans", 12.5, True, "#1B1F24"),
-        ("if non-empty and != m_ReportedError, log the", "sans", 12, False, "#1B1F24"),
-        ("compiler error once instead of every frame.", "sans", 12, False, "#1B1F24"),
-    ], 815, 458, 370, 88, fill="#FFF0E5", stroke="#F0B48A")
+        ("3. Every frame, either way:", "sans", 12.5, True, "#1B1F24"),
+        ("check last_error() on", "sans", 12, False, "#1B1F24"),
+        ("both stages; log a new", "sans", 12, False, "#1B1F24"),
+        ("error once, keep the", "sans", 12, False, "#1B1F24"),
+        ("last good pipeline", "sans", 12, False, "#1B1F24"),
+    ], 1000, 318, 185, 130, fill="#FFF0E5", stroke="#F0B48A")
 
-    c.polyline([(1057, 192), (1057, 245), (212, 245), (212, 315)], dashed=True, open_arrow=True,
-               label="staged state promoted inside acquire()", label_pos=(635, 245))
-    c.polyline([(370, 361), (415, 361)])
-    c.polyline([(635, 361), (700, 361)], label="yes (good edit)", label_pos=(667, 344), label_color="#1E7F3E")
-    c.polyline([(525, 411), (525, 465)], label="no", label_pos=(545, 438), label_color="#5A626E")
-    c.polyline([(755, 502), (815, 502)], label="if broken", label_pos=(785, 486))
+    c.polyline([(1057, 192), (1057, 245), (195, 245), (195, 315)], dashed=True, open_arrow=True,
+               label="staged state promoted inside acquire()", label_pos=(626, 245))
+    c.polyline([(335, 361), (380, 361)])
+    c.polyline([(580, 361), (600, 361), (600, 338), (625, 338)], label="yes", label_pos=(600, 342), label_color="#1E7F3E")
+    c.polyline([(600, 361), (600, 432), (625, 432)], label="no", label_pos=(600, 398))
+    c.polyline([(955, 338), (977, 338), (977, 383), (1000, 383)])
+    c.polyline([(955, 432), (977, 432), (977, 383)], arrow=False)
 
     c.legend([
         "Why acquire() runs every frame: a stage's generation() only advances inside acquire().",
         "TrianglePass::create also reads the generation before acquiring the pipeline so an edit landing mid-build is caught on the next frame.",
-    ], 30, 603)
+    ], 30, 518)
     c.save(png_path)
 
 
