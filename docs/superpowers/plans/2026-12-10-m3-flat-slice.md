@@ -59,6 +59,9 @@
           tg::vec3f m_Right;   // unit, horizontal: m_Right.y == 0
           tg::vec3f m_Up;      // unit, cross(forward, right) in tg's left-handed frame
 
+          // Right and up from world up (0, 1, 0), so the frame never rolls; forward must be unit and not vertical.
+          [[nodiscard]] static RailFrame from_forward(tg::pos3f position, tg::vec3f forward);
+
           [[nodiscard]] tg::pos3f to_world(tg::vec3f local) const;     // local: x right, y up, z forward
           [[nodiscard]] tg::vec3f to_world_dir(tg::vec3f local) const;
       };
@@ -83,6 +86,7 @@
   - `frame_at(0).m_Position` equals `frame_at(length()).m_Position` within 1e-3 (closed)
   - for `s` in steps of 7.3 over the loop: `distance(frame_at(s).pos, frame_at(s + 1).pos)` within 2 % of 1 (constant speed)
   - every sampled frame: the three axes unit length within 1e-4, pairwise dot within 1e-4, `m_Right.y` within 1e-4 of 0, and on this flat loop `m_Up` within 1e-3 of `(0, 1, 0)`
+  - `RailFrame::from_forward(origin, (0, 0, 1))` gives right `(1, 0, 0)` and up `(0, 1, 0)` (pins the cross-product order)
   - `to_world({1, 0, 0})` equals `m_Position + m_Right`
   - `create` of 3 points fails; `create` of a loop with one point 500 above its neighbours (steep) fails
   - `lerp_wrapped(990, 10, 0.5, 1000)` is `0` (or `1000`, compare modulo length); `lerp_wrapped(10, 20, 0.5, 1000)` is 15
