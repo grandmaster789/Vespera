@@ -2,10 +2,6 @@
 
 #include <clean-core/common/assert.hh>
 
-#include <cmath>
-
-#include "input/keyboard.h"
-
 using vespera::input::ActionMapper;
 using vespera::input::Actions;
 using vespera::input::CaptureState;

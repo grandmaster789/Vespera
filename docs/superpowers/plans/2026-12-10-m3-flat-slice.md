@@ -136,7 +136,7 @@
   ```
 - Bindings: left stick plus WASD move (summed, clamped to length 1; W is `+y`); right stick aims; right stick length > `k_stick_fire_threshold` fires; mouse movement or a left-button press makes the cursor the aim source; the left button held fires.
 
-- [ ] **Step 1: Write the failing test** `tests/input/test_actions.cpp`. Each case builds an `InputState` by hand:
+- [x] **Step 1: Write the failing test** `tests/input/test_actions.cpp`. Each case builds an `InputState` by hand:
   - nothing pressed: `m_Move == 0`, `m_AimSource == none`, `!m_Fire`
   - `D` and `W` down: `m_Move` is `(1, 1)` normalised
   - left stick `(1, 0)` plus `D`: `m_Move == (1, 0)` (clamped)
@@ -145,10 +145,10 @@
   - left button down with `CaptureState{.m_Mouse = true}`: `!m_Fire`, and the mouse does not take the aim source
   - `W` down with `CaptureState{.m_Keyboard = true}`: `m_Move == 0`
   - stick owns aim, then the gamepad disconnects (`m_Connected = false`, sticks zero): `m_AimStick == 0` (Review Focus 3)
-- [ ] **Step 2: Run** `ctest --preset win-clang -R input_test_actions`. Expected: build fails.
-- [ ] **Step 3: Implement** `ActionMapper::map` in `src/input/actions.cpp`.
-- [ ] **Step 4: Run** the test. Expected: PASS.
-- [ ] **Step 5: Commit** `input: action layer`.
+- [x] **Step 2: Run** `ctest --preset win-clang -R input_test_actions`. Expected: build fails.
+- [x] **Step 3: Implement** `ActionMapper::map` in `src/input/actions.cpp`.
+- [x] **Step 4: Run** the test. Expected: PASS.
+- [x] **Step 5: Commit** `input: action layer`.
 
 ---
 
