@@ -91,6 +91,9 @@ namespace vespera::rail {
     ) {
         const int num_points = static_cast<int>(control_points.size());
 
+        if (num_samples_per_segment < 1)
+            return cc::error("A rail needs at least 1 sample per segment");
+
         if (num_points < 4)
             return cc::error("A rail needs at least 4 control points");
 

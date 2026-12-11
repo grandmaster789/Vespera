@@ -92,11 +92,13 @@ int main() {
         );
         CC_ASSERT_ALWAYS(
             is_near(
-                rail.frame_at(0.0f).m_Position,
-                rail.frame_at(rail.length()).m_Position,
-                1e-3f
+                rail.frame_at(rail.length() - 0.5f)
+                    .m_Position
+                    .distance_to(rail.frame_at(0.5f).m_Position),
+                1.0f,
+                0.02f
             ),
-            "The rail should be loop in on itself"
+            "The rail should close smoothly: 1 m across the seam should be 1 m"
         );
 
         // test at several segments in the loop

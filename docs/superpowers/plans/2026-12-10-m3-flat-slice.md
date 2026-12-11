@@ -63,14 +63,14 @@
           [[nodiscard]] static RailFrame from_forward(tg::pos3f position, tg::vec3f forward);
 
           [[nodiscard]] tg::pos3f to_world(tg::vec3f local) const;     // local: x right, y up, z forward
-          [[nodiscard]] tg::vec3f to_world_dir(tg::vec3f local) const;
+          [[nodiscard]] tg::vec3f to_world_direction(tg::vec3f local) const;
       };
 
       class Rail {
       public:
           // Closed centripetal Catmull-Rom through the points; at least 4.
           // Error when fewer than 4 points, or when any frame's |forward.y| > 0.95 (too steep to build from world up).
-          static cc::result<Rail> create(cc::span<const tg::pos3f> control_points, int samples_per_segment = 64);
+          static cc::result<Rail> create(cc::span<const tg::pos3f> control_points, int num_samples_per_segment = 64);
 
           [[nodiscard]] float     length() const;
           [[nodiscard]] RailFrame frame_at(float distance) const; // distance wraps modulo length()
@@ -81,20 +81,20 @@
   }
   ```
 
-- [ ] **Step 1: Write the failing test** `tests/rail/test_rail.cpp` (plain `main`, `CC_ASSERT_ALWAYS`, as in `tests/core/test_fixed_step.cpp`). Control points: 8 points on a circle of radius 200 at `y = 20`. Assertions:
+- [x] **Step 1: Write the failing test** `tests/rail/test_rail.cpp` (plain `main`, `CC_ASSERT_ALWAYS`, as in `tests/core/test_fixed_step.cpp`). Control points: 16 points on a circle of radius 200 at `y = 20`. Assertions:
   - `create` succeeds; `length()` within 1 % of `2π × 200`
   - `frame_at(0).m_Position` equals `frame_at(length()).m_Position` within 1e-3 (closed)
   - for `s` in steps of 7.3 over the loop: `distance(frame_at(s).pos, frame_at(s + 1).pos)` within 2 % of 1 (constant speed)
   - every sampled frame: the three axes unit length within 1e-4, pairwise dot within 1e-4, `m_Right.y` within 1e-4 of 0, and on this flat loop `m_Up` within 1e-3 of `(0, 1, 0)`
   - `RailFrame::from_forward(origin, (0, 0, 1))` gives right `(1, 0, 0)` and up `(0, 1, 0)` (pins the cross-product order)
   - `to_world({1, 0, 0})` equals `m_Position + m_Right`
-  - `create` of 3 points fails; `create` of a loop with one point 500 above its neighbours (steep) fails
+  - `create` of 3 points fails; `create` of a vertical square `(0,0,0),(0,100,0),(100,100,0),(100,0,0)` (steep) fails
   - `lerp_wrapped(990, 10, 0.5, 1000)` is `0` (or `1000`, compare modulo length); `lerp_wrapped(10, 20, 0.5, 1000)` is 15
-- [ ] **Step 2: Run** `ctest --preset win-clang -R rail_test_rail`. Expected: build fails (no `rail/rail.h`).
-- [ ] **Step 3: Implement** `src/rail/rail.h/.cpp`. Build an arc-length table at `create` (sample each segment, accumulate chord lengths); `frame_at` binary-searches it and interpolates the parameter; forward is the normalised derivative, `right = normalize(cross(world_up, forward))` with tg's argument order checked against a test, `up = cross(forward, right)`.
-- [ ] **Step 4: Run** the test. Expected: PASS.
-- [ ] **Step 5: Notes** in `docs/blog/notes/m3.md`: why centripetal, why world up, the table's resolution.
-- [ ] **Step 6: Commit** `rail: closed spline with arc-length frames`.
+- [x] **Step 2: Run** `ctest --preset win-clang -R rail_test_rail`. Expected: build fails (no `rail/rail.h`).
+- [x] **Step 3: Implement** `src/rail/rail.h/.cpp`. Build an arc-length table at `create` (sample each segment, accumulate chord lengths); `frame_at` binary-searches it and interpolates the parameter; forward is the normalised derivative, `right = normalize(cross(world_up, forward))` with tg's argument order checked against a test, `up = cross(forward, right)`.
+- [x] **Step 4: Run** the test. Expected: PASS.
+- [x] **Step 5: Notes** in `docs/blog/notes/m3.md`: why centripetal, why world up, the table's resolution.
+- [x] **Step 6: Commit** `rail: closed spline with arc-length frames`.
 
 ---
 
