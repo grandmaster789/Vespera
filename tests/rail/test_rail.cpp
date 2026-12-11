@@ -81,7 +81,7 @@ int main() {
         CC_ASSERT_ALWAYS(circle_rail_result.has_value(), "The point set should make a valid rail");
         const auto& rail = circle_rail_result.value();
 
-        const float circumference = 2.0f * tg::pi<float> * k_radius;
+        constexpr float circumference = 2.0f * tg::pi<float> * k_radius;
         CC_ASSERT_ALWAYS(
             is_near(
                 rail.length(),
