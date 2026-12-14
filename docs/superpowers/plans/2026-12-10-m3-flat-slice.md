@@ -162,23 +162,21 @@
 **Interfaces:**
 - Produces:
   ```cpp
-  // camera.h
+  // camera.h: tg's view_projection keeps the inverse, so the cursor ray is its unproject
   namespace vespera::render {
-      struct Ray { tg::pos3f m_Origin; tg::vec3f m_Direction; }; // direction unit length
-
       // Left-handed, forward [0, 1] depth (tg::perspective_lh_zero_to_one + tg::look_at, as sgl-cube).
-      // An aspect that is not finite or <= 0 is treated as 1 (Review Focus 2).
-      [[nodiscard]] tg::mat4f make_view_projection(tg::pos3f eye, tg::pos3f target, tg::vec3f up,
-                                                   float fov_y_degrees, float aspect, float near_plane, float far_plane);
+      // An aspect that is not finite or <= 0 is treated as 1 (Review Focus 2). The GPU takes .world_to_clip().to_mat().
+      [[nodiscard]] tg::view_projection_f make_view_projection(tg::pos3f eye, tg::pos3f target, tg::vec3f up,
+                                                               float fov_y_degrees, float aspect, float near_plane, float far_plane);
 
-      // The ray through a client pixel (origin top-left). A client size without area gives the view's centre ray.
-      [[nodiscard]] Ray screen_ray(const tg::mat4f& view_projection, tg::pos2i pixel, tg::vec2i client_size);
+      // The ray through the centre of a client pixel (origin top-left), unit direction. A client size without area gives the centre ray.
+      [[nodiscard]] tg::ray3f screen_ray(const tg::view_projection_f& view_projection, tg::pos2i pixel, tg::vec2i client_size);
   }
 
   // render_packet.h
   namespace vespera::render {
-      struct LineVertex     { tg::pos3f m_Position; tg::vec4f m_Colour; };                 // two per segment
-      struct BulletInstance { tg::pos3f m_Position; float m_Size; tg::vec4f m_Colour; };  // Task 4 draws these
+      struct LineVertex     { tg::pos3f m_Position; tg::vec4f m_Color; };                 // two per segment
+      struct BulletInstance { tg::pos3f m_Position; float m_Size; tg::vec4f m_Color; };  // Task 4 draws these
       struct View {
           tg::mat4f m_ViewProjection;
           tg::vec3f m_CameraRight; // world space, for camera-facing quads
@@ -196,15 +194,15 @@
   bool render_frame(tg::vec2i client_size, const RenderPacket& packet);
   void set_static_lines(cc::span<const LineVertex> lines); // persistent; replaces the previous set; call outside a frame
   ```
-- `LinePass` follows `TrianglePass`'s shape (`create(ctx, colour_format)`, `refresh(ctx)`, `record(...)`). `lines.sgl`: `@inline binding` with `view_projection: mat4`; vertex input position plus colour; `topology = .line_list`, `depth_test = true`, `depth_write = true`, `depth_stencil_format = .depth32_float`, `cull = .none`.
-- One pass per frame: colour cleared, a `ctx->transient.create_texture_2d` `depth32_float` target cleared to 1.0, static lines (persistent vertex buffer), then dynamic lines (`ctx->transient.create_buffer_from_data(*cmd, packet.m_Lines, sg::buffer_usage::vertex_buffer)`), then the overlay as in M2.
+- `LinePass` follows `TrianglePass`'s shape (`create(ctx, color_format)`, `refresh(ctx)`), and `draw(sg::rendering_scope&, const tg::mat4f& view_projection, const sg::buffer<LineVertex>&)` draws into a scope its caller opened (the renderer, or the GPU test). `lines.sgl`: `@inline binding` with `view_projection: mat4`; vertex input position plus color; `topology = .line_list`, `depth_test = true`, `depth_write = true`, `depth_stencil_format = .depth32_float`, `cull = .none`.
+- Two scopes per frame. The scene: color cleared, a `ctx.transient.create_texture_2d` `depth32_float` target cleared to 1.0, static lines (persistent vertex buffer), then dynamic lines (`ctx.transient.create_buffer_from_data(*cmd, packet.m_Lines, sg::buffer_usage::vertex_buffer)`, created before the scope opens). Then the overlay in its own scope with the color preserved, as in M2: sr's ImGui pipeline is built with no depth format, so it can't draw in a scope with a depth target.
 
 - [ ] **Step 1: Write the failing tests.**
-  - `test_camera.cpp`: eye `(0, 0, -5)`, target origin, up `(0, 1, 0)`, 60°, aspect 1: the origin projects to clip `(0, 0)`; `screen_ray` at the centre of a 64×64 client points along `+z` within 1e-3; at pixel `(0, 32)` it points left (`x < 0`); aspect 0 and NaN give a matrix with no NaN; client size `(0, 0)` gives the centre ray.
-  - `test_passes.cpp` (GPU, exit 77 rules from M2): renders a 64×64 `bgra8_unorm` texture with the `test_camera` view (eye `(0, 0, -5)`, target origin, 60°), one static vertical line from `(0, -1, 0)` to `(0, 1, 0)` in red, and nothing else. Asserts: row 16 has a red pixel in column 31 or 32; corners are the clear colour; zero validation errors.
+  - `test_camera.cpp`: eye `(0, 0, -5)`, target origin, up `(0, 1, 0)`, 60°, aspect 1: the origin projects to clip `(0, 0)`; `screen_ray` at pixel `(32, 32)` of a 65×65 client (its exact centre) points along `+z` within 1e-3; at pixel `(0, 32)` it points left (`x < 0`); aspect 0 and NaN give a matrix with only finite entries; client size `(0, 0)` gives the centre ray.
+  - `test_passes.cpp` (GPU, exit 77 rules from M2): renders a 64×64 `bgra8_unorm` texture with the `test_camera` view (eye `(0, 0, -5)`, target origin, 60°), one static vertical line from `(0, -1, 0)` to `(0, 1, 0)` in red, and nothing else. Asserts: rows 24 and 40 have a red pixel in column 31 or 32 (the line spans rows 21 to 43); corners are the clear colour; zero validation errors.
 - [ ] **Step 2: Run** `ctest --preset win-clang -R "render_test_(camera|passes)"`. Expected: build fails.
 - [ ] **Step 3 (assistant):** add `lines.sgl:*` to `sc_add_shader_package`; give `render_test_passes` the GPU test properties (already by name prefix).
-- [ ] **Step 4: Implement** camera, packet, `LinePass`, the new `render_frame` and `set_static_lines`; `main` builds a packet with only `m_Overlay` and an identity view.
+- [ ] **Step 4: Implement** camera, packet, `LinePass`, the new `render_frame` and `set_static_lines`; `main` builds a packet with only `m_Overlay`.
 - [ ] **Step 5: Run** all tests. Expected: PASS; `render_test_triangle` still passes (removed in Task 4).
 - [ ] **Step 6: Commit** `render: camera, render packet and line pass`.
 
@@ -251,7 +249,7 @@
           float         m_Amplitude;    // metres
           int           m_Octaves;
           float         m_RailClearance; // the ground stays this far below the rail inside the corridor
-          tg::vec4f     m_Colour;
+          tg::vec4f     m_Color;
       };
       [[nodiscard]] cc::vector<render::LineVertex> generate_terrain(const TerrainParams& params, const rail::Rail& rail, float corridor_radius);
 
@@ -260,7 +258,7 @@
           tg::pos2f     m_Min, m_Max;
           float         m_BlockSize, m_StreetWidth;
           float         m_MinHeight, m_MaxHeight;
-          tg::vec4f     m_Colour;
+          tg::vec4f     m_Color;
       };
       [[nodiscard]] cc::vector<render::LineVertex> generate_city(const CityParams& params, const rail::Rail& rail, float corridor_radius);
   }

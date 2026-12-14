@@ -4,6 +4,7 @@
 #include "platform/gamepad.h"
 #include "input/input.h"
 #include "render/renderer.h"
+#include "render/render_packet.h"
 #include "ui/imgui_platform.h"
 
 #include <clean-core/record/log.hh>
@@ -248,7 +249,10 @@ int main(int argc, char* argv[]) {
         }
 
         // render the frame
-        if (!renderer.render_frame(window.client_size(), ImGui::GetDrawData()))
+        vespera::render::RenderPacket packet;
+        packet.m_Overlay = ImGui::GetDrawData();
+
+        if (!renderer.render_frame(window.client_size(), packet))
             cc::this_thread_sleep_secs(0.010); // minimized
 
         previous = now;

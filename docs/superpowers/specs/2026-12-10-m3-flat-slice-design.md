@@ -157,12 +157,12 @@ The landscape does not travel in the packet: it is generated once, and the rende
 
 ### Render passes
 
-One render pass per frame, after the M2 frame structure (acquire, record, submit, wait):
+One command list per frame, after the M2 frame structure (acquire, record, submit, wait), with two rendering scopes:
 1. Clear colour and a transient `depth32_float` target.
 2. Static lines (landscape) and dynamic lines: one line-list pipeline, depth tested and written, `view_projection` as an inline constant.
 3. Bullets: one instanced draw of camera-facing quads (vertices from the vertex index, the instance from a buffer read by instance index), with no depth test and no depth write.
    A bullet is never hidden: not by another bullet, and not by terrain or a building the rigid play field passes through on a curve (assistant's call; readability wins over depth).
-4. The ImGui overlay, as in M2.
+4. The ImGui overlay in a second scope, color preserved and no depth target, as in M2 (found in Task 3: sr's ImGui pipeline is built with no depth format, so it cannot draw in a scope that has one).
 
 `TrianglePass` retires; its GPU test is replaced by one for the new passes.
 

@@ -1,10 +1,12 @@
 #include "renderer.h"
+#include "line_pass.h"
 #include "triangle_pass.h"
 
 #include <shaped-graphics/context/context.hh>
 #include <shaped-graphics/present/swapchain.hh>
 #include <shaped-graphics/command_list/command_list.hh>
 #include <shaped-graphics/command_list/raster.hh>
+#include <shaped-graphics/resource/buffer.hh>
 
 #include <shaped-rendering/imgui_routine.hh>
 #include <shaped-rendering/shaders.hh>
@@ -17,6 +19,11 @@
 #include <clean-core/error/optional.hh>
 
 #include <platform/window.h>
+
+namespace {
+    const tg::vec4f k_clear_color(0.1f, 0.2f, 0.3f, 1.0f);
+    const float     k_clear_depth = 1.0f;
+}
 
 namespace vespera::render {
     struct Renderer::Impl {
@@ -34,7 +41,8 @@ namespace vespera::render {
         slib::shader_library m_ShaderLibrary; // pipelines' shaders are kept here
         sg::swapchain_handle m_Swapchain;     // std::shared_ptr<sg::swapchain>
 
-        cc::optional<TrianglePass> m_TrianglePass;
+        cc::optional<LinePass>               m_LinePass;
+        cc::optional<sg::buffer<LineVertex>> m_StaticLines;
     };
 
     cc::result<Renderer> Renderer::create(
@@ -86,11 +94,11 @@ namespace vespera::render {
 
         impl->m_ShaderLibrary.start_hot_reload();
 
-        auto triangle_pass_result = TrianglePass::create(*ctx, impl->m_Swapchain->format());
-        if (!triangle_pass_result.has_value())
-            return cc::error(cc::format("Failed to create TrianglePass: {}", triangle_pass_result.error()));
+        auto line_pass_result = LinePass::create(*ctx, impl->m_Swapchain->format());
+        if (!line_pass_result.has_value())
+            return cc::error(cc::format("Failed to create line pass: {}", line_pass_result.error()));
 
-        impl->m_TrianglePass = std::move(triangle_pass_result.value());
+        impl->m_LinePass = std::move(line_pass_result.value());
 
         return Renderer(std::move(impl));
     }
@@ -104,46 +112,104 @@ namespace vespera::render {
     Renderer::Renderer           (Renderer&&) noexcept = default;
     Renderer& Renderer::operator=(Renderer&&) noexcept = default;
 
+    void Renderer::set_static_lines(cc::span<const LineVertex> lines) {
+        if (lines.empty()) {
+            m_Impl->m_StaticLines = cc::nullopt;
+            return;
+        }
+
+        // the upload copies the span, so the caller may free it right away
+        m_Impl->m_StaticLines = m_Impl->m_Context->persistent.create_buffer_from_data(
+            lines,
+            sg::buffer_usage::vertex_buffer
+        );
+    }
+
     bool Renderer::render_frame(
-        tg::vec2i   client_size,
-        ImDrawData* overlay
+        tg::vec2i           client_size,
+        const RenderPacket& packet
     ) {
-        (void)m_Impl->m_Context->routines.tick(); // start render routines (ImGui)
+        auto& ctx = *m_Impl->m_Context;
+        auto& swapchain = *m_Impl->m_Swapchain;
+
+        (void)ctx.routines.tick(); // start render routines (ImGui)
 
         if (client_size[0] <= 0 ||
             client_size[1] <= 0
         )
             return false;
 
-        m_Impl->m_TrianglePass.value().refresh(*m_Impl->m_Context); // possibly hot-reload new shaders
+        auto& line_pass = m_Impl->m_LinePass.value();
+        line_pass.refresh(*m_Impl->m_Context); // possibly hot-reload new shaders
 
         auto render_target = m_Impl->m_Swapchain->acquire_backbuffer();
         auto cmd = m_Impl->m_Context->create_command_list();
 
-        m_Impl->m_TrianglePass.value().record(*cmd, render_target);
+        // per-frame buffers are filled before any scope opens
+        cc::optional<sg::buffer<LineVertex>> dynamic_lines;
+        if (!packet.m_Lines.empty())
+            dynamic_lines = ctx.transient.create_buffer_from_data(
+                *cmd,
+                packet.m_Lines,
+                sg::buffer_usage::vertex_buffer
+            );
 
-        if (overlay) {
-            const auto frame = sr::imgui_routine::prepare(*cmd, overlay);
+        // render the scene
+        {
+            // use transient depth texture creation so resize needs no special handling
+            // (recycled with the epoch)
+            auto depth = ctx.transient.create_texture_2d(
+                {
+                    .format     = sg::pixel_format::depth32_float,
+                    .width      = render_target.width(),
+                    .height     = render_target.height(),
+                    .mip_levels = 1,
+                    .usage      = sg::texture_usage::depth_stencil
+                }
+            );
 
             sg::rendering_info info;
             info.color_targets = {
-                render_target.preserved() // keep the triangle
+                render_target.cleared(k_clear_color)
+            };
+            info.depth_stencil_target = depth
+                .as_depth_stencil_view()
+                .cleared(k_clear_depth);
+
+            auto pass = cmd->raster.render_to(info);
+
+            const auto& view_projection = packet.m_View.m_ViewProjection;
+
+            if (m_Impl->m_StaticLines.has_value())
+                line_pass.draw(pass, view_projection, m_Impl->m_StaticLines.value());
+
+            if (dynamic_lines.has_value())
+                line_pass.draw(pass, view_projection, dynamic_lines.value());
+        }
+
+        // render the overlay in its own scope
+        if (packet.m_Overlay) {
+            const auto frame = sr::imgui_routine::prepare(*cmd, packet.m_Overlay);
+
+            sg::rendering_info info;
+            info.color_targets = {
+                render_target.preserved() // keep the scene
             };
 
             auto pass = cmd->raster.render_to(info);
             (void)sr::imgui_routine::execute(pass, frame); // declines while its shaders are still compiling
         }
 
-        m_Impl->m_Context->submit_command_list_and_present(
-            *m_Impl->m_Swapchain,
+        ctx.submit_command_list_and_present(
+            swapchain,
             std::move(cmd)
         );
 
-        m_Impl->m_Context->advance_epoch();
+        ctx.advance_epoch();
 
         auto x = cc::async_blocking_get(
-            m_Impl->m_Context->epochs_in_flight_completion(
-            m_Impl->m_Swapchain->buffer_count() - 1 // -1: sg reuses acquire  semaphores per back buffer; see bug-sg-vulkan-acquire-semaphore-reuse
+            ctx.epochs_in_flight_completion(
+            swapchain.buffer_count() - 1 // -1: sg reuses acquire  semaphores per back buffer; see bug-sg-vulkan-acquire-semaphore-reuse
             )
         );
 

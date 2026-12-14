@@ -45,7 +45,7 @@ namespace vespera::render {
             ctx.cached.acquire_raster_pipeline(
                 pipeline,
                 {
-                    .color = target_format
+                    .m_Color = target_format
                 }
             )
         );
