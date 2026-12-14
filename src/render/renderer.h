@@ -8,11 +8,17 @@
 
 #include "render_packet.h"
 
+namespace slib {
+    class shader_library;
+}
+
 namespace vespera::platform {
     class Window;
 }
 
 namespace vespera::render {
+    void add_shader_packages(slib::shader_library& shader_lib);
+
     class Renderer {
     public:
         static cc::result<Renderer> create(

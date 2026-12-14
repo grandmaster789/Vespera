@@ -1,6 +1,8 @@
 #include "renderer.h"
 #include "line_pass.h"
-#include "triangle_pass.h"
+#include "bullet_pass.h"
+
+#include <vespera_shaders.hh> // generated from SGL; see top-level CMakeLists.txt
 
 #include <shaped-graphics/context/context.hh>
 #include <shaped-graphics/present/swapchain.hh>
@@ -26,6 +28,10 @@ namespace {
 }
 
 namespace vespera::render {
+    void add_shader_packages(slib::shader_library& shader_lib) {
+        shader_lib.add_package(shaders::package());
+    }
+
     struct Renderer::Impl {
         ~Impl() {
             if (!m_Context)
@@ -42,6 +48,7 @@ namespace vespera::render {
         sg::swapchain_handle m_Swapchain;     // std::shared_ptr<sg::swapchain>
 
         cc::optional<LinePass>               m_LinePass;
+        cc::optional<BulletPass>             m_BulletPass;
         cc::optional<sg::buffer<LineVertex>> m_StaticLines;
     };
 
@@ -100,6 +107,12 @@ namespace vespera::render {
 
         impl->m_LinePass = std::move(line_pass_result.value());
 
+        auto bullet_pass_result = BulletPass::create(*ctx, impl->m_Swapchain->format());
+        if (!bullet_pass_result.has_value())
+            return cc::error(cc::format("Failed to create bullet pass: {}", bullet_pass_result.error()));
+
+        impl->m_BulletPass = std::move(bullet_pass_result.value());
+
         return Renderer(std::move(impl));
     }
 
@@ -139,8 +152,12 @@ namespace vespera::render {
         )
             return false;
 
-        auto& line_pass = m_Impl->m_LinePass.value();
-        line_pass.refresh(ctx); // possibly hot-reload new shaders
+        // hot-reload shaders when appropriate
+        auto& line_pass   = m_Impl->m_LinePass.value();
+        auto& bullet_pass = m_Impl->m_BulletPass.value();
+
+        line_pass.refresh(ctx);
+        bullet_pass.refresh(ctx);
 
         auto render_target = swapchain.acquire_backbuffer();
         auto cmd           = ctx.create_command_list();
@@ -151,6 +168,14 @@ namespace vespera::render {
             dynamic_lines = ctx.transient.create_buffer_from_data(
                 *cmd,
                 packet.m_Lines,
+                sg::buffer_usage::vertex_buffer
+            );
+
+        cc::optional<sg::buffer<BulletInstance>> bullets;
+        if (!packet.m_Bullets.empty())
+            bullets = ctx.transient.create_buffer_from_data(
+                *cmd,
+                packet.m_Bullets,
                 sg::buffer_usage::vertex_buffer
             );
 
@@ -185,6 +210,9 @@ namespace vespera::render {
 
             if (dynamic_lines.has_value())
                 line_pass.draw(pass, view_projection, dynamic_lines.value());
+
+            if (bullets.has_value())
+                bullet_pass.draw(pass, packet.m_View, bullets.value());
         }
 
         // render the overlay in its own scope

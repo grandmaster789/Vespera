@@ -108,7 +108,7 @@ if(PROJECT_IS_TOP_LEVEL)
         NAMESPACE  vespera::shaders
         SOURCE_DIR src/render/shaders
         LANGUAGE   sgl
-        SHADERS    triangle.sgl:* lines.sgl:*
+        SHADERS    lines.sgl:* bullets.sgl:*
     )
     # The generated .cc is shaped-core's code, written in its style: designated initializers that leave fields out.
     # It is compiled as part of vespera_engine, so it inherits Vespera's warnings-as-errors; exempt it from that one.
