@@ -26,7 +26,7 @@
 static constexpr int k_PixelTolerance = 2;
 
 struct Pixel {
-    bool approximates(const Pixel& p) {
+    bool approximates(const Pixel& p) const {
         return
             std::abs(static_cast<int>(b) - static_cast<int>(p.b)) < k_PixelTolerance &&
             std::abs(static_cast<int>(g) - static_cast<int>(p.g)) < k_PixelTolerance &&
@@ -152,8 +152,7 @@ int main() {
 
     auto bullet_pass = std::move(bullet_pass_result.value());
 
-    // one vertical red line through the origin
-    const tg::vec4f k_red  (1, 0, 0, 1); // NOTE colors are RGBA in the shader; the bgra8 target stores then as BGRA
+    const tg::vec4f k_red  (1, 0, 0, 1); // NOTE colors are RGBA in the shader; the bgra8 target stores them as BGRA
     const tg::vec4f k_green(0, 1, 0, 1);
     const tg::vec4f k_clear_color(0.1f, 0.2f, 0.3f, 1.0f);
     const float     k_clear_depth = 1.0f;
@@ -170,7 +169,7 @@ int main() {
             100.0f               // far clipping plane
         ).world_to_clip().to_mat(),
         .m_CameraRight = tg::vec3f(1, 0, 0),
-        .m_CameraUp   =  tg::vec3f(0, 1, 0)
+        .m_CameraUp    = tg::vec3f(0, 1, 0)
     };
 
     // renders one frame and reads it back

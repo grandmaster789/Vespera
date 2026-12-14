@@ -220,11 +220,11 @@
 - `bullets.sgl`: `@inline binding` with `m_ViewProjection: mat4`, `m_CameraRight: vec3`, `m_CameraUp: vec3`; a `@vertex struct BulletInstance` whose members are all `@per_instance` (position `pos3`, size `float`, colour `float4`), so the packet's `BulletInstance` is the instance vertex buffer itself; six vertices per instance from `@vertex_index` (two triangles); corner = position + (right × cx + up × cy) × size / 2 (size is the full width); `depth_test = false`, `depth_write = false`, but `depth_stencil_format = .depth32_float` so it can draw in the scene scope; no blending. Host side: `BulletPass` has `LinePass`'s shape, with `draw(sg::rendering_scope&, const View&, const sg::buffer<BulletInstance>&)` binding the instance buffer and drawing `vertex_range = {0, 6}`, `instance_range = {0, count}`. (Changed in Task 4 from a `buffer[BulletInstance]` binding read by `@instance_index`: per-instance attributes need no binding group layout or a group per frame, and follow `LinePass` exactly.)
 - `add_shader_packages` stays the one way in for tests; it moves from `triangle_pass.h/.cpp` to `renderer.h/.cpp`.
 
-- [ ] **Step 1: Extend** `test_passes.cpp`: a second frame with one bullet at the origin, size 1, green, and a static horizontal red line from `(-1, 0, -1)` to `(1, 0, -1)`, in front of the bullet and through the centre. Camera right `(1, 0, 0)`, up `(0, 1, 0)`. Asserts: pixels `(32, 31)` and `(32, 32)` are green (a depth-tested bullet would lose to the line there); column 20 has red in row 31 or 32 (the line is drawn: it spans columns 18 to 45, the bullet only 27 to 37); zero validation errors.
-- [ ] **Step 2: Run** it. Expected: FAIL (no bullet drawn).
-- [ ] **Step 3: Implement** `BulletPass` and record it after the lines in the same pass; delete `TrianglePass`, `triangle.sgl` and its test.
-- [ ] **Step 4: Run** all tests. Expected: PASS.
-- [ ] **Step 5: Commit** `render: instanced bullet pass`.
+- [x] **Step 1: Extend** `test_passes.cpp`: a second frame with one bullet at the origin, size 1, green, and a static horizontal red line from `(-1, 0, -1)` to `(1, 0, -1)`, in front of the bullet and through the centre. Camera right `(1, 0, 0)`, up `(0, 1, 0)`. Asserts: pixels `(32, 31)` and `(32, 32)` are green (a depth-tested bullet would lose to the line there); column 20 has red in row 31 or 32 (the line is drawn: it spans columns 18 to 45, the bullet only 27 to 37); zero validation errors.
+- [x] **Step 2: Run** it. Expected: FAIL (no bullet drawn).
+- [x] **Step 3: Implement** `BulletPass` and record it after the lines in the same pass; delete `TrianglePass`, `triangle.sgl` and its test.
+- [x] **Step 4: Run** all tests. Expected: PASS.
+- [x] **Step 5: Commit** `render: instanced bullet pass`.
 
 ---
 

@@ -17,7 +17,7 @@ namespace vespera::render {
             sg::pixel_format color_format
         );
 
-        void refresh(sg::context& ctx); // on-demand rebuild of the pipeline when lines.sgl is reloaded
+        void refresh(sg::context& ctx); // on-demand rebuild of the pipeline when bullets.sgl is reloaded
 
         // draw a billboard per bullet instance, ignoring depth (but expecting a depth buffer)
         void draw(

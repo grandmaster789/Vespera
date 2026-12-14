@@ -44,7 +44,7 @@ namespace vespera::render {
 
         const auto generation = stage_generation(ctx);
 
-        // we use a fixed depth format (see lines.sgl), but color format comes from the host
+        // we use a fixed depth format (see bullets.sgl), but color format comes from the host
         auto built = cc::try_async_blocking_get(
             ctx.cached.acquire_raster_pipeline(
                 pipeline,
