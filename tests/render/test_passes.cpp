@@ -137,7 +137,7 @@ int main() {
     auto line_pass = std::move(line_pass_result.value());
 
     // one vertical red line through the origin
-    const tg::vec4f k_red(1, 0, 0, 1); // NOTE colors seem to be rgba encoded
+    const tg::vec4f k_red(1, 0, 0, 1); // NOTE colors are RGBA in the shader; the bgra8 target stores then as BGRA
     const tg::vec4f k_clear_color(0.1f, 0.2f, 0.3f, 1.0f);
     const float     k_clear_depth = 1.0f;
 

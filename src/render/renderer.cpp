@@ -129,7 +129,7 @@ namespace vespera::render {
         tg::vec2i           client_size,
         const RenderPacket& packet
     ) {
-        auto& ctx = *m_Impl->m_Context;
+        auto& ctx       = *m_Impl->m_Context;
         auto& swapchain = *m_Impl->m_Swapchain;
 
         (void)ctx.routines.tick(); // start render routines (ImGui)
@@ -140,10 +140,10 @@ namespace vespera::render {
             return false;
 
         auto& line_pass = m_Impl->m_LinePass.value();
-        line_pass.refresh(*m_Impl->m_Context); // possibly hot-reload new shaders
+        line_pass.refresh(ctx); // possibly hot-reload new shaders
 
-        auto render_target = m_Impl->m_Swapchain->acquire_backbuffer();
-        auto cmd = m_Impl->m_Context->create_command_list();
+        auto render_target = swapchain.acquire_backbuffer();
+        auto cmd           = ctx.create_command_list();
 
         // per-frame buffers are filled before any scope opens
         cc::optional<sg::buffer<LineVertex>> dynamic_lines;

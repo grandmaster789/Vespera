@@ -1,6 +1,8 @@
 #ifndef VESPERA_RENDER_CAMERA_H
 #define VESPERA_RENDER_CAMERA_H
 
+// the aabb.hh include must come before view_projection.hh - currently there is an include cycle in typed-geometry
+// (see docs/upstream/bug-tg-hexahedron-include-cycle.md for details)
 #include <typed-geometry/geometry/primitives/aabb.hh>
 #include <typed-geometry/geometry/primitives/ray.hh>
 #include <typed-geometry/camera/view_projection.hh>

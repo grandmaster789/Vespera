@@ -197,14 +197,14 @@
 - `LinePass` follows `TrianglePass`'s shape (`create(ctx, color_format)`, `refresh(ctx)`), and `draw(sg::rendering_scope&, const tg::mat4f& view_projection, const sg::buffer<LineVertex>&)` draws into a scope its caller opened (the renderer, or the GPU test). `lines.sgl`: `@inline binding` with `view_projection: mat4`; vertex input position plus color; `topology = .line_list`, `depth_test = true`, `depth_write = true`, `depth_stencil_format = .depth32_float`, `cull = .none`.
 - Two scopes per frame. The scene: color cleared, a `ctx.transient.create_texture_2d` `depth32_float` target cleared to 1.0, static lines (persistent vertex buffer), then dynamic lines (`ctx.transient.create_buffer_from_data(*cmd, packet.m_Lines, sg::buffer_usage::vertex_buffer)`, created before the scope opens). Then the overlay in its own scope with the color preserved, as in M2: sr's ImGui pipeline is built with no depth format, so it can't draw in a scope with a depth target.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `test_camera.cpp`: eye `(0, 0, -5)`, target origin, up `(0, 1, 0)`, 60°, aspect 1: the origin projects to clip `(0, 0)`; `screen_ray` at pixel `(32, 32)` of a 65×65 client (its exact centre) points along `+z` within 1e-3; at pixel `(0, 32)` it points left (`x < 0`); aspect 0 and NaN give a matrix with only finite entries; client size `(0, 0)` gives the centre ray.
   - `test_passes.cpp` (GPU, exit 77 rules from M2): renders a 64×64 `bgra8_unorm` texture with the `test_camera` view (eye `(0, 0, -5)`, target origin, 60°), one static vertical line from `(0, -1, 0)` to `(0, 1, 0)` in red, and nothing else. Asserts: rows 24 and 40 have a red pixel in column 31 or 32 (the line spans rows 21 to 43); corners are the clear colour; zero validation errors.
-- [ ] **Step 2: Run** `ctest --preset win-clang -R "render_test_(camera|passes)"`. Expected: build fails.
-- [ ] **Step 3 (assistant):** add `lines.sgl:*` to `sc_add_shader_package`; give `render_test_passes` the GPU test properties (already by name prefix).
-- [ ] **Step 4: Implement** camera, packet, `LinePass`, the new `render_frame` and `set_static_lines`; `main` builds a packet with only `m_Overlay`.
-- [ ] **Step 5: Run** all tests. Expected: PASS; `render_test_triangle` still passes (removed in Task 4).
-- [ ] **Step 6: Commit** `render: camera, render packet and line pass`.
+- [x] **Step 2: Run** `ctest --preset win-clang -R "render_test_(camera|passes)"`. Expected: build fails.
+- [x] **Step 3 (assistant):** add `lines.sgl:*` to `sc_add_shader_package`; give `render_test_passes` the GPU test properties (already by name prefix).
+- [x] **Step 4: Implement** camera, packet, `LinePass`, the new `render_frame` and `set_static_lines`; `main` builds a packet with only `m_Overlay`.
+- [x] **Step 5: Run** all tests. Expected: PASS; `render_test_triangle` still passes (removed in Task 4).
+- [x] **Step 6: Commit** `render: camera, render packet and line pass`.
 
 ---
 
