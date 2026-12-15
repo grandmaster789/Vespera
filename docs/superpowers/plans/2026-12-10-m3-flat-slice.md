@@ -288,7 +288,7 @@
 **Files:**
 - Create: `game/vespera/bullet_pool.h`, `game/vespera/bullet_pool.cpp`
 - Test: `tests/game/test_bullet_pool.cpp`
-- Modify (assistant): `CMakeLists.txt` (a `vespera_game` static library of `game/vespera/*.cpp` except `main.cpp`; `vespera` links it; tests under `tests/game/` link it), `CMakePresets.json` (`win-clang-release` and `linux-clang-release`: `CMAKE_BUILD_TYPE=Release`, not in CI)
+- Modify (assistant): `CMakeLists.txt` (a `vespera_game` static library of `game/vespera/*.cpp` except `main.cpp`, headers included as `"vespera/<file>.h"`; `vespera` links it; tests under `tests/game/` link it). No new presets: `win-clang` and `linux-clang` already build Release (found in Task 6).
 
 **Interfaces:**
 - Produces:
@@ -322,7 +322,7 @@
   ```
 - Structure of arrays (`x, y, z, vx, vy, vz, age`), removal by moving the last live bullet into the slot. The player's shots reuse `BulletPool` with their own instance (Task 7), so the hit test against the ship is skipped by passing `hit_radius = 0`.
 
-- [ ] **Step 1 (assistant):** the `vespera_game` library and the Release presets.
+- [x] **Step 1 (assistant):** the `vespera_game` library. Until `game/vespera/bullet_pool.cpp` exists, configuring fails with "No SOURCES given to target: vespera_game".
 - [ ] **Step 2: Write the failing test** `tests/game/test_bullet_pool.cpp`, with `dt = 1/120` and generous bounds:
   - spawn 3, step: count 3, positions moved by `velocity × dt`
   - a bullet at `z = -bounds.m_Behind - 1` is removed; the others keep their positions and velocities (swap removal)
@@ -333,7 +333,7 @@
   - the budget: 10,000 bullets spread over the play field moving `-z`, 120 steps, log the average step time with `CC_LOG_INFO` (not asserted)
 - [ ] **Step 3: Run** `ctest --preset win-clang -R game_test_bullet_pool`. Expected: build fails.
 - [ ] **Step 4: Implement** `BulletPool` in plain loops over the arrays.
-- [ ] **Step 5: Run** the test; then build `win-clang-release` and run it there. Expected: PASS; the logged Release step time is at most about 1 ms (note the number in `m3.md`).
+- [ ] **Step 5: Run** the test (`win-clang` is the Release build). Expected: PASS; the logged step time is at most about 1 ms (note the number in `m3.md`). The log line only appears once `Engine::shutdown` flushes the log before unregistering its listener (found in Task 6).
 - [ ] **Step 6: Commit** `game: bullet pool`.
 
 ---
