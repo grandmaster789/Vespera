@@ -13,11 +13,15 @@ namespace vespera::render {
     // two vertices per segment
     // the layout is lines.sgl's line_vertex
     struct LineVertex {
+        friend bool operator==(const LineVertex& a, const LineVertex& b);
+
         tg::pos3f m_Position;
         tg::vec4f m_Color;
     };
 
     struct BulletInstance {
+        friend bool operator==(const BulletInstance& a, const BulletInstance& b);
+
         tg::pos3f m_Position;
         float     m_Size;
         tg::vec4f m_Color;
