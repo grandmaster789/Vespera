@@ -136,6 +136,30 @@ int main() {
         CC_ASSERT_ALWAYS(pool.count() == 0, "Bullets older than the maximum age should be removed");
     }
 
+    // bullet removals swaps the last bullet to that position
+    {
+        BulletPool pool;
+
+        const tg::pos3f a(0, 0, 10);
+        const tg::pos3f b(0, 0, -k_bounds.m_Behind - 1.0f);
+        const tg::pos3f c(5, 5, 50);
+        const tg::vec3f va( 1,  2,  3);
+        const tg::vec3f vb( 0,  0,  0);
+        const tg::vec3f vc(-1, -2, -3);
+
+        pool.spawn(a, va);
+        pool.spawn(b, vb);
+        pool.spawn(c, vc);
+
+        pool.step(k_dt, k_ship, 0.5f, k_bounds);
+
+        CC_ASSERT_ALWAYS(pool.count() == 2,                            "The bullet behind the ship should have been removed");
+        CC_ASSERT_ALWAYS(is_near(pool.get_position(0), a + va * k_dt), "First bullet should stay in its slot");
+        CC_ASSERT_ALWAYS(pool.get_velocity(0) == va,                   "First bullet should retain its velocity");
+        CC_ASSERT_ALWAYS(is_near(pool.get_position(1), c + vc * k_dt), "Last bullet should have moved to the second slot");
+        CC_ASSERT_ALWAYS(pool.get_velocity(1) == vc,                   "Last bullet should keep its velocity");
+    }
+
     // timing budget: 10k bullets should just work in about 1ms per step
     {
         BulletPool pool;
@@ -153,16 +177,13 @@ int main() {
 
         // spread over the play field, all in front of the ship and moving towards it
         for (int i = 0; i < k_num_bullets; ++i) {
-            auto u = static_cast<float>(i % 100) / 99.0f;
-            auto v = static_cast<float>(i / 100) / 99.0f;
-
-            u = u * 2.0f - 1.0f; // rescale to [-1, 1]
-            v = v * 2.0f - 1.0f;
+            const auto u = static_cast<float>(i % 100) / 99.0f;
+            const auto v = static_cast<float>(i / 100) / 99.0f;
 
             pool.spawn(
                 tg::pos3f(
-                    u * k_half_field_width,
-                    v * k_half_field_height,
+                    (u * 2.0f - 1.0f) * k_half_field_width,  // rescale to [-1, 1]
+                    (v * 2.0f - 1.0f) * k_half_field_height, // rescale to [-1, 1]
                     k_minimum_distance + k_distance_scalar * u * v
                 ),
                 tg::vec3f(0.0f, 0.0f, -10.0f)
