@@ -308,22 +308,22 @@
 
           BulletPool(); // the only allocation
 
-          bool spawn(tg::vec3f position, tg::vec3f velocity); // false when full; counted in dropped()
+          bool spawn(tg::pos3f position, tg::vec3f velocity); // false when full; counted in dropped()
           // Integrates, ages, removes out-of-bounds and old bullets, and removes and counts those that crossed z = 0
           // within hit_radius of ship_xy, at the x, y where they crossed. Returns the hits this step.
           int step(float dt, tg::vec2f ship_xy, float hit_radius, const PlayBounds& bounds);
 
           [[nodiscard]] int count() const;
           [[nodiscard]] int dropped() const;
-          [[nodiscard]] tg::vec3f position(int i) const;
-          [[nodiscard]] tg::vec3f velocity(int i) const;
+          [[nodiscard]] tg::pos3f get_position(int idx) const;
+          [[nodiscard]] tg::vec3f get_velocity(int idx) const;
       };
   }
   ```
 - Structure of arrays (`x, y, z, vx, vy, vz, age`), removal by moving the last live bullet into the slot. The player's shots reuse `BulletPool` with their own instance (Task 7), so the hit test against the ship is skipped by passing `hit_radius = 0`.
 
 - [x] **Step 1 (assistant):** the `vespera_game` library. Until `game/vespera/bullet_pool.cpp` exists, configuring fails with "No SOURCES given to target: vespera_game".
-- [ ] **Step 2: Write the failing test** `tests/game/test_bullet_pool.cpp`, with `dt = 1/120` and generous bounds:
+- [x] **Step 2: Write the failing test** `tests/game/test_bullet_pool.cpp`, with `dt = 1/120` and generous bounds:
   - spawn 3, step: count 3, positions moved by `velocity × dt`
   - a bullet at `z = -bounds.m_Behind - 1` is removed; the others keep their positions and velocities (swap removal)
   - fill to `k_capacity`: the next `spawn` returns false and `dropped() == 1` (Review Focus 4)
@@ -331,10 +331,10 @@
   - a bullet at `(0, 0, 0.5)` moving `-z` slowly that does not reach `z = 0` this step: no hit
   - zero velocity at `(0, 0, 10)`: removed once its age passes `m_MaxAge` (Review Focus 5)
   - the budget: 10,000 bullets spread over the play field moving `-z`, 120 steps, log the average step time with `CC_LOG_INFO` (not asserted)
-- [ ] **Step 3: Run** `ctest --preset win-clang -R game_test_bullet_pool`. Expected: build fails.
-- [ ] **Step 4: Implement** `BulletPool` in plain loops over the arrays.
-- [ ] **Step 5: Run** the test (`win-clang` is the Release build). Expected: PASS; the logged step time is at most about 1 ms (note the number in `m3.md`). The log line only appears once `Engine::shutdown` flushes the log before unregistering its listener (found in Task 6).
-- [ ] **Step 6: Commit** `game: bullet pool`.
+- [x] **Step 3: Run** `ctest --preset win-clang -R game_test_bullet_pool`. Expected: build fails.
+- [x] **Step 4: Implement** `BulletPool` in plain loops over the arrays.
+- [x] **Step 5: Run** the test (`win-clang` is the Release build). Expected: PASS; the logged step time is at most about 1 ms (note the number in `m3.md`). The log line only appears once `Engine::shutdown` flushes the log before unregistering its listener (found in Task 6).
+- [x] **Step 6: Commit** `game: bullet pool`.
 
 ---
 
@@ -342,53 +342,54 @@
 
 **Files:**
 - Create: `game/vespera/sandbox.h`, `game/vespera/sandbox.cpp`
+- Modify: `game/vespera/bullet_pool.h/.cpp` (`remove_within`)
 - Test: `tests/game/test_sandbox.cpp`
 
 **Interfaces:**
-- Consumes: `rail::Rail`, `input::Actions`, `render::Ray`, `game::BulletPool`.
+- Consumes: `rail::Rail`, `input::Actions`, `game::BulletPool` (plus `remove_within`, added here), `tg::ray3f` (the plan's `render::Ray` was dropped in Task 3).
 - Produces:
   ```cpp
   namespace vespera::game {
-      struct SandboxSettings {               // all live in ImGui (Task 8)
-          float m_RailSpeed     = 40.0f;     // m/s
-          float m_HalfWidth     = 12.0f;     // play field
-          float m_HalfHeight    = 7.0f;
-          float m_ShipSpeed     = 18.0f;     // m/s across the plane
-          float m_HitRadius     = 0.35f;
-          float m_EnemyZ        = 60.0f;
-          float m_AimDistance   = 60.0f;     // the aim plane's z
-          float m_AimRadius     = 20.0f;     // stick aim: full deflection reaches this far
-          float m_ShotSpeed     = 120.0f;
-          float m_ShotsPerSec   = 12.0f;
-          int   m_BulletsPerRing = 256;      // clamped to [1, 512]
-          float m_RingsPerSec   = 15.0f;
-          float m_RingTurnDeg   = 7.5f;
-          float m_BulletSpeed   = 22.0f;
-          float m_EnemyHealth   = 40.0f;
-          float m_RespawnSecs   = 2.0f;
+      struct SandboxSettings {   // all live in ImGui (Task 8)
+          float m_RailSpeed = 40, m_HalfWidth = 12, m_HalfHeight = 7, m_ShipSpeed = 18, m_HitRadius = 0.35f;
+          float m_EnemyZ = 60, m_EnemyWeave = 0.5f;           // weave: fraction of the half extents; 0 holds it still
+          float m_AimDistance = 60, m_AimRadius = 20;
+          float m_ShotSpeed = 120, m_ShotsPerSec = 12;         // clamped to [0, 120]
+          int   m_BulletsPerRing = 256;                        // clamped to [1, 512]
+          float m_RingsPerSec = 15;                            // clamped to [0, 120]
+          float m_RingTurnDeg = 7.5f, m_BulletSpeed = 22, m_Spread = 0.2f; // spread: sideways metres per metre
+          float m_EnemyHealth = 40, m_RespawnSecs = 2;
       };
 
-      // The aim point in play-field coordinates, on the plane z = settings.m_AimDistance.
-      // stick: ship_xy + aim_stick * m_AimRadius; cursor: the ray from screen_ray(...) in play-field space
-      // intersected with that plane; none, or a ray parallel to the plane: straight ahead of the ship.
+      struct SandboxState {      // what Task 8 reads; play-field coordinates
+          float     m_RailDistance, m_PreviousRailDistance;
+          tg::pos2f m_Ship, m_PreviousShip;
+          tg::pos3f m_Enemy;
+          float     m_EnemyHealth, m_RespawnTimer;              // timer > 0: the enemy is gone
+          tg::pos3f m_AimPoint;
+          int       m_Hits;
+          float     m_SecondsSinceHit, m_Time;
+      };
+
       [[nodiscard]] tg::pos3f resolve_aim(const input::Actions& actions, tg::pos2f ship_xy,
-                                          const render::Ray& cursor_ray_in_play_field, const SandboxSettings& settings);
+                                          const tg::ray3f& cursor_ray_in_play_field, const SandboxSettings& settings);
 
       class Sandbox {
       public:
           static cc::result<Sandbox> create(cc::span<const tg::pos3f> rail_points);
-          void step(const input::Actions& actions, const render::Ray& cursor_ray_in_play_field, float dt);
+          void step(const input::Actions& actions, const tg::ray3f& cursor_ray_in_play_field, float dt);
 
-          SandboxSettings m_Settings;
-          // read by Task 8: rail distance (current and previous step), ship x/y (current and previous),
-          // enemy position and health, bullets, shots, hit count, aim point
+          SandboxSettings& settings();  const SandboxSettings& settings() const;
+          const SandboxState& state() const;  const rail::Rail& rail() const;
+          const BulletPool& bullets() const;  const BulletPool& shots() const;
       };
   }
   ```
+- Pool bounds: twice the ship's rectangle, 5 m behind, 20 m beyond the enemy, 10 s maximum age. The enemy's sphere has a 2 m radius; one shot takes one health. Rings and shots fire on banked timers (the first on the first step), so the rate holds even when the interval isn't a whole number of steps.
 - The defaults reach the spec's 10,000 live: a bullet lives about 60 m / 22 m/s ≈ 2.7 s, so 256 per ring × 15 rings/s ≈ 10,400 live. The builder may retune them in Task 8 but keeps at least 10,000 live, and records the values in `m3.md`.
 
 - [ ] **Step 1: Write the failing test** `tests/game/test_sandbox.cpp`:
-  - `resolve_aim` with stick `(1, 0)`, ship `(2, 1)`, radius 20, distance 60: `(22, 1, 60)`; stick zero: `(2, 1, 60)`; source none: `(2, 1, 60)`; a cursor ray from `(0, 0, 0)` along `(0, 0, 1)`: `(0, 0, 60)`; a ray along `(1, 0, 0)` (parallel): `(2, 1, 60)`
+  - `resolve_aim` with stick `(1, 0)`, ship `(2, 1)`, radius 20, distance 60: `(22, 1, 60)`; stick zero: `(2, 1, 60)`; source none: `(2, 1, 60)`; a cursor ray from `(0, 0, 0)` along `(0, 0, 1)`: `(0, 0, 60)`; a ray along `(1, 0, 0)` (parallel): `(2, 1, 60)`; a ray along `(0, 0, -1)` (away): `(2, 1, 60)`
   - `Sandbox` on the circle rail: after 120 steps of 1/120 s with no input, the rail distance advanced `m_RailSpeed` metres (within 1e-3) and the ship stayed at `(0, 0)`
   - with move `(1, 0)` for 10 s the ship's `x` stops at `m_HalfWidth`
   - after 1 s of steps the bullet count is `m_BulletsPerRing × m_RingsPerSec` within one ring (bullets fired from `z = 60` at 22 m/s are all still alive); `m_BulletsPerRing = 100000` is clamped to 512 (Review Focus 5)

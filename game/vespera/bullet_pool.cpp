@@ -89,6 +89,32 @@ namespace vespera::game {
         return num_hits;
     }
 
+    int BulletPool::remove_within(
+        tg::pos3f center,
+        float     radius
+    ) {
+        const float sq_radius = radius * radius;
+        int         num_hits  = 0;
+
+        // backwards iteration, similar to what is done in step(...)
+        for (int i = m_Count - 1; i >= 0; --i) {
+            const float dx = m_X[i] - center[0];
+            const float dy = m_Y[i] - center[1];
+            const float dz = m_Z[i] - center[2];
+
+            if (dx * dx +
+                dy * dy +
+                dz * dz
+                < sq_radius
+            ) {
+                ++num_hits;
+                remove(i);
+            }
+        }
+
+        return num_hits;
+    }
+
     int BulletPool::count() const {
         return m_Count;
     }

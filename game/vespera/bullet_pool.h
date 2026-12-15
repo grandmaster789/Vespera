@@ -40,6 +40,12 @@ namespace vespera::game {
             const PlayBounds& bounds
         );
 
+        // remove and count bullets with a sphere
+        int remove_within(
+            tg::pos3f center,
+            float     radius
+        );
+
         [[nodiscard]] int       count() const;
         [[nodiscard]] int       dropped() const;
         [[nodiscard]] tg::pos3f get_position(int idx) const;
