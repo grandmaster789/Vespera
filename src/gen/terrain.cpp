@@ -135,14 +135,14 @@ namespace vespera::gen {
 
         for (int j = 0; j <= num_cells; ++j) {
             for (int i = 0; i < num_cells; ++i) {
-                auto x0 = get_point(i, j);
-                auto x1 = get_point(i + 1, j);
-                auto z0 = get_point(j, i);
-                auto z1 = get_point(j, i + 1);
+                auto a = get_point(i,     j);
+                auto b = get_point(i + 1, j);
 
+                auto c = get_point(j, i);
+                auto d = get_point(j, i + 1);
 
-                add_segment(x0, x1); // along the x-axis
-                add_segment(z0, z1); // along the z-axis
+                add_segment(a, b);
+                add_segment(c, d);
             }
         }
 

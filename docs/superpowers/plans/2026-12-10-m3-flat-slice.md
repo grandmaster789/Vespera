@@ -245,7 +245,7 @@
           struct Nearest { float m_Distance; float m_RailHeight; }; // horizontal distance; the rail's y there
           Corridor(const rail::Rail& rail, float radius, float sample_spacing = 2.0f);
           [[nodiscard]] Nearest nearest(tg::pos2f xz) const;
-          [[nodiscard]] float   radius() const;
+          [[nodiscard]] float   get_radius() const;
       };
 
       struct TerrainParams {
@@ -258,7 +258,7 @@
           float         m_RailClearance; // the ground stays this far below the rail inside the corridor
           tg::vec4f     m_Color;
       };
-      [[nodiscard]] float terrain_height(const TerrainParams& params, const Corridor& corridor, tg::pos2f xz);
+      [[nodiscard]] float calc_terrain_height(const TerrainParams& params, const Corridor& corridor, tg::pos2f xz);
       [[nodiscard]] cc::vector<render::LineVertex> generate_terrain(const TerrainParams& params, const Corridor& corridor);
 
       struct CityParams {
@@ -275,11 +275,11 @@
 - Noise: seeded fractal value noise over the splitmix64 finalizer (`hash.h`). The terrain is `min(noise, rail height − clearance + max(0, distance − radius) × 0.5)`: a valley with walls rising at slope 0.5 outside the corridor. A city block is skipped when its centre is within radius + half its diagonal of the rail, or when its ground is steeper than `m_MaxSlope`; it stands on its lowest corner. The corridor radius the game passes is the play-field half-width plus a margin.
 - (Changed in Task 5 from `rail` + `corridor_radius` arguments and an unused `CorridorTest`: both generators need the rail's height and distance, not a yes/no, and the city has to stand on the terrain, which the spec asks for: "placed where the terrain is flat".)
 
-- [ ] **Step 1: Write the failing test:** the Task 1 circle rail; terrain and city each generated twice with the same seed give identical vertex arrays; a different seed differs; the terrain has `4 × n × (n + 1)` vertices, the city a non-zero multiple of 24; no city vertex lies within the corridor radius of the rail; every terrain vertex within the corridor lies at least `m_RailClearance` below the rail's height there, and some vertex outside it rises above that (so the valley is exercised). Distances are measured to the circle, not through `Corridor`, with a 0.5 m tolerance the test asserts the spline keeps.
-- [ ] **Step 2: Run** `ctest --preset win-clang -R gen_test_generators`. Expected: build fails.
-- [ ] **Step 3: Implement** both generators.
-- [ ] **Step 4: Run** it. Expected: PASS.
-- [ ] **Step 5: Commit** `gen: heightfield terrain and city grid`.
+- [x] **Step 1: Write the failing test:** the Task 1 circle rail; terrain and city each generated twice with the same seed give identical vertex arrays; a different seed differs; the terrain has `4 × n × (n + 1)` vertices, the city a non-zero multiple of 24; no city vertex lies within the corridor radius of the rail; every terrain vertex within the corridor lies at least `m_RailClearance` below the rail's height there, and some vertex outside it rises above that (so the valley is exercised). Distances are measured to the circle, not through `Corridor`, with a 0.5 m tolerance the test asserts the spline keeps. `Corridor` itself: with a 10 m sample spacing, every point of the rail is within 0.1 m of the polyline (a nearest-sample search would be off by up to half the spacing).
+- [x] **Step 2: Run** `ctest --preset win-clang -R gen_test_generators`. Expected: build fails.
+- [x] **Step 3: Implement** both generators.
+- [x] **Step 4: Run** it. Expected: PASS.
+- [x] **Step 5: Commit** `gen: heightfield terrain and city grid`.
 
 ---
 

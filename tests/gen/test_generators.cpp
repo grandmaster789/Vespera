@@ -13,10 +13,10 @@
 namespace {
     constexpr float k_rail_radius = 200.0f;
     constexpr float k_rail_height = 20.0f;
-    constexpr float k_tolerance   = 0.5f;  // meters the spline may stray from the rail
+    constexpr float k_tolerance   = 0.5f;  // meters the spline may stray from the circle
     constexpr float k_corridor    = 20.0f;
 
-    // create poinst on a horizontal circle, counter clockwise (same as test_rail.cpp)
+    // create points on a horizontal circle, counter-clockwise (same as test_rail.cpp)
     cc::vector<tg::pos3f> make_points_on_circle(
         int   num_points,
         float radius,
@@ -75,6 +75,20 @@ int main() {
 
     const gen::Corridor corridor(rail, k_corridor);
 
+    {
+        const gen::Corridor coarse(rail, k_corridor, 10.0f); // sag of a 10m chord on a 200m radius should be about 6cm
+
+        for (float s = 0.0f; s < rail.length(); s += 0.37f) {
+            const auto p       = rail.frame_at(s).m_Position;
+            const auto nearest = coarse.nearest(tg::pos2f(p[0], p[2]));
+
+            CC_ASSERT_ALWAYS(
+                nearest.m_Distance < 0.1f,
+                "The corridor should measure its segments instead of its samples"
+            );
+        }
+    }
+
     const gen::TerrainParams terrain_params = {
         .m_Seed          = 1,
         .m_Min           = tg::pos2f(-300, -300),
@@ -122,7 +136,7 @@ int main() {
                 rises_above_limit_outside = true;
         }
 
-        CC_ASSERT_ALWAYS(rises_above_limit_outside, "Outside the corridor the ground rises above the rails' clearance");
+        CC_ASSERT_ALWAYS(rises_above_limit_outside, "Outside the corridor the ground rises above the rail's clearance");
     }
 
     // check the city; ensure there's a clear path through it
