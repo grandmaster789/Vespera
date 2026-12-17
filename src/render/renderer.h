@@ -6,14 +6,19 @@
 #include <typed-geometry/linalg/fwd.hh>
 #include <shaped-graphics/fwd.hh>
 
+#include "render_packet.h"
 
-struct ImDrawData; // ImGui
+namespace slib {
+    class shader_library;
+}
 
 namespace vespera::platform {
     class Window;
 }
 
 namespace vespera::render {
+    void add_shader_packages(slib::shader_library& shader_lib);
+
     class Renderer {
     public:
         static cc::result<Renderer> create(
@@ -36,7 +41,12 @@ namespace vespera::render {
         // The loop is paced by the wait
         //
         // When client_size has no area, this returns false
-        bool render_frame(tg::vec2i client_size, ImDrawData* overlay);
+        bool render_frame(tg::vec2i client_size, const RenderPacket& packet);
+
+        // Persistent lines (for the landscape)
+        // Drawn every frame, replacing the previous set
+        // Only call this outside of a frame
+        void set_static_lines(cc::span<const LineVertex> lines);
 
     private:
         struct Impl;

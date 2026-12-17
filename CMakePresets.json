@@ -3,7 +3,14 @@
   "cmakeMinimumRequired": { "major": 3, "minor": 28, "patch": 0 },
   "configurePresets": [
     {
-      "name": "base",
+      "name": "base-release",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release"}
+    },
+    {
+      "name": "base-debug",
       "hidden": true,
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
@@ -11,19 +18,31 @@
     },
     {
       "name": "win-clang",
-      "inherits": "base",
+      "inherits": "base-release",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
+      "cacheVariables": { "CMAKE_C_COMPILER": "clang-cl", "CMAKE_CXX_COMPILER": "clang-cl" }
+    },
+    {
+      "name": "win-clang-debug",
+      "inherits": "base-debug",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
       "cacheVariables": { "CMAKE_C_COMPILER": "clang-cl", "CMAKE_CXX_COMPILER": "clang-cl" }
     },
     {
       "name": "linux-clang",
-      "inherits": "base",
+      "inherits": "base-release",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "cacheVariables": { "CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++" }
+    },
+    {
+      "name": "linux-clang-debug",
+      "inherits": "base-debug",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
       "cacheVariables": { "CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++" }
     },
     {
       "name": "linux-clang-asan",
-      "inherits": "linux-clang",
+      "inherits": "linux-clang-debug",
       "cacheVariables": {
         "SC_MIMALLOC": "OFF",
         "CMAKE_C_FLAGS": "-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer",
@@ -33,13 +52,17 @@
     }
   ],
   "buildPresets": [
-    { "name": "win-clang",        "configurePreset": "win-clang" },
-    { "name": "linux-clang",      "configurePreset": "linux-clang" },
-    { "name": "linux-clang-asan", "configurePreset": "linux-clang-asan" }
+    { "name": "win-clang",         "configurePreset": "win-clang"        },
+    { "name": "win-clang-debug",   "configurePreset": "win-clang-debug"  },
+    { "name": "linux-clang",       "configurePreset": "linux-clang"      },
+    { "name": "linux-clang-debug", "configurePreset": "linux-clang-debug"},
+    { "name": "linux-clang-asan",  "configurePreset": "linux-clang-asan" }
   ],
   "testPresets": [
-    { "name": "win-clang",        "configurePreset": "win-clang",        "output": { "outputOnFailure": true } },
-    { "name": "linux-clang",      "configurePreset": "linux-clang",      "output": { "outputOnFailure": true } },
-    { "name": "linux-clang-asan", "configurePreset": "linux-clang-asan", "output": { "outputOnFailure": true } }
+    { "name": "win-clang",         "configurePreset": "win-clang",         "output": { "outputOnFailure": true } },
+    { "name": "win-clang-debug",   "configurePreset": "win-clang-debug",   "output": { "outputOnFailure": true } },
+    { "name": "linux-clang",       "configurePreset": "linux-clang",       "output": { "outputOnFailure": true } },
+    { "name": "linux-clang-debug", "configurePreset": "linux-clang-debug", "output": { "outputOnFailure": true } },
+    { "name": "linux-clang-asan",  "configurePreset": "linux-clang-asan",  "output": { "outputOnFailure": true } }
   ]
 }

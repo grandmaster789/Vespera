@@ -3,7 +3,14 @@
 #include "platform/window.h"
 #include "platform/gamepad.h"
 #include "input/input.h"
+#include "input/actions.h"
+#include "gen/city.h"
+#include "gen/corridor.h"
+#include "gen/terrain.h"
 #include "render/renderer.h"
+#include "render/render_packet.h"
+#include "vespera/sandbox.h"
+#include "vespera/sandbox_view.h"
 #include "ui/imgui_platform.h"
 
 #include <clean-core/record/log.hh>
@@ -20,16 +27,93 @@
 #include <shaped-graphics/backends/vulkan/vulkan_context.hh>
 
 #include <imgui/imgui.h>
-#include <imgui/imgui_sc.hh> // InputText with cc::string
 
-constexpr double k_sim_step_secs = 1.0 / 120.0; // aim for 120 fps (placeholder)
-constexpr int    k_exit_no_gpu   = 77;
+#include <algorithm>
+
+constexpr float k_sim_step_secs = 1.0f / 120.0f; // aim for 120 fps
+constexpr int   k_exit_no_gpu   = 77;
 
 #ifdef CC_DEBUG
     constexpr bool k_validation = true;
 #else
     constexpr bool k_validation = false; // Release and RelWithDebInfo builds
 #endif
+
+namespace {
+    using vespera::render::LineVertex;
+    using vespera::rail::Rail;
+
+    // closed loop of about 3km
+    // neighboring points are 200-350m apart and differ at most 25m in height (keep slope steepness in mind)
+    const tg::pos3f k_rail_points[] = {
+        tg::pos3f(   0, 30, -500),
+        tg::pos3f( 300, 35, -450),
+        tg::pos3f( 550, 45, -250),
+        tg::pos3f( 600, 60,    0),
+        tg::pos3f( 500, 70,  250),
+        tg::pos3f( 250, 55,  420),
+        tg::pos3f(   0, 40,  380),
+        tg::pos3f(-200, 30,  450),
+        tg::pos3f(-450, 35,  300),
+        tg::pos3f(-550, 40,    0),
+        tg::pos3f(-450, 30, -300),
+        tg::pos3f(-250, 25, -480)
+    };
+
+    constexpr float k_landscape_margin = 400.0f; // meters of landscape around the rail's extent
+    constexpr float k_corridor_radius  =  30.0f; // must be wider than the play field's half width (currently 12m)
+
+    // generated once - terrain and city around the rail
+    cc::vector<LineVertex> generate_landscape(const Rail& rail) {
+        using Corridor      = vespera::gen::Corridor;
+        using TerrainParams = vespera::gen::TerrainParams;
+        using CityParams    = vespera::gen::CityParams;
+
+        tg::pos2f min_extent( 1e9f,  1e9f);
+        tg::pos2f max_extent(-1e9f, -1e9f);
+
+        for (const auto& pt: k_rail_points) {
+            min_extent = tg::pos2f(std::min(min_extent[0], pt[0]), std::min(min_extent[1], pt[2]));
+            max_extent = tg::pos2f(std::max(max_extent[0], pt[0]), std::max(max_extent[1], pt[2]));
+        }
+
+        min_extent = tg::pos2f(min_extent[0] - k_landscape_margin, min_extent[1] - k_landscape_margin);
+        max_extent = tg::pos2f(max_extent[0] + k_landscape_margin, max_extent[1] + k_landscape_margin);
+
+        const Corridor corridor(rail, k_corridor_radius);
+
+        const TerrainParams terrain_params = {
+            .m_Seed          = 3,
+            .m_Min           = min_extent,
+            .m_Max           = max_extent,
+            .m_CellsPerSide  = 128,
+            .m_Amplitude     = 35.0f,
+            .m_Wavelength    = 400.0f,
+            .m_Octaves       = 5,
+            .m_RailClearance = 12.0f, // below the play field's half height (currently 7m) with some room to spare
+            .m_Color         = tg::vec4f(0.15f, 0.45f, 0.3f, 1.0f)
+        };
+
+        const CityParams city_params = {
+            .m_Seed        = 3,
+            .m_Min         = min_extent,
+            .m_Max         = max_extent,
+            .m_BlockSize   = 40.0f,
+            .m_StreetWidth = 20.0f,
+            .m_MinHeight   = 10.0f,
+            .m_MaxHeight   = 50.0f,
+            .m_MaxSlope    = 0.3f,
+            .m_Color       = tg::vec4f(0.3f, 0.6f, 0.9f, 1.0f)
+        };
+
+        auto generated = vespera::gen::generate_terrain(terrain_params, corridor);
+        auto buildings = vespera::gen::generate_city(city_params, terrain_params, corridor);
+
+        generated.push_back_range(cc::span<const LineVertex>(buildings));
+
+        return generated;
+    }
+}
 
 cc::result<cc::optional<int>> parse_arg_exit_after_steps(
     int argc,
@@ -56,12 +140,15 @@ int main(int argc, char* argv[]) {
     using vespera::platform::Window;
     using vespera::platform::Gamepad;
     using vespera::input::InputState;
-    using vespera::input::ButtonState;
     using vespera::input::e_Key;
-    using vespera::input::e_MouseButton;
-    using vespera::input::e_GamepadButton;
+    using vespera::input::ActionMapper;
+    using vespera::input::CaptureState;
     using vespera::render::Renderer;
+    using vespera::render::LineVertex;
     using vespera::ui::ImGuiPlatform;
+    using vespera::game::Sandbox;
+    using vespera::game::SandboxView;
+    using vespera::game::ChaseCamera;
 
     Engine engine;
 
@@ -125,7 +212,6 @@ int main(int argc, char* argv[]) {
     auto ctx = std::move(ctx_result.value());
 
     ImGuiPlatform imgui;
-    cc::string    ui_text;
 
 #ifdef CC_DEBUG
     // ? set_message_callback
@@ -139,66 +225,22 @@ int main(int argc, char* argv[]) {
     }
     auto renderer = std::move(renderer_result.value());
 
-    auto game_step = [&window, &imgui](const InputState& input) {
-        if (input.m_Keyboard[e_Key::escape].m_Pressed &&
-            !imgui.wants_keyboard() // don't exit on escape while we're typing in a textfield
-        )
-            window.close();
+    auto sandbox_result = Sandbox::create(cc::span<const tg::pos3f>(k_rail_points));
+    if (!sandbox_result.has_value()) {
+        CC_LOG_ERROR("Failed to create sandbox: {}", sandbox_result.error());
+        return 1;
+    }
+    auto sandbox = std::move(sandbox_result.value());
 
-        // go through the full input state and report presses, releases, axes and triggers
-        // NOTE this is very temporary, because it really spams messages across the console
-        //      it's still useful for hand-checking the input handling stack
-        const auto& keys    = input.m_Keyboard;
-        const auto& mouse   = input.m_Mouse;
-        const auto& gamepad = input.m_Gamepad;
+    {
+        const auto background = generate_landscape(sandbox.rail());
+        renderer.set_static_lines(cc::span<const LineVertex>(background));
+        CC_LOG_INFO("Background: {} line segments, rail {:.0f}m", background.size() / 2, sandbox.rail().length());
+    }
 
-        keys.for_all_keys([](e_Key k, const ButtonState& state) {
-            if (state.m_Pressed)
-                CC_LOG_DEBUG("Key pressed: {}", k);
-            if (state.m_Released)
-                CC_LOG_DEBUG("Key released: {}", k);
-        });
-
-        mouse.for_all_buttons([](e_MouseButton b, const ButtonState& state) {
-            if (state.m_Pressed)
-                CC_LOG_DEBUG("Mouse button pressed: {}", b);
-            if (state.m_Released)
-                CC_LOG_DEBUG("Mouse button released: {}", b);
-        });
-
-        // prevent spammy output by only reporting mouse positions when the mouse moves
-        if (
-            mouse.m_Delta[0] != 0.0 ||
-            mouse.m_Delta[1] != 0.0
-        ) {
-            CC_LOG_DEBUG("Mouse position: ({}, {})", mouse.m_Position[0], mouse.m_Position[1]);
-            CC_LOG_DEBUG("Mouse delta: ({}, {})",    mouse.m_Delta[0],    mouse.m_Delta[1]);
-
-        }
-
-        if (mouse.m_WheelDelta != 0.0)
-            CC_LOG_DEBUG("Mouse wheel: {}", mouse.m_WheelDelta);
-
-        // only report gamepad if it's connected
-        if (gamepad.m_Connected) {
-            gamepad.for_all_buttons([](e_GamepadButton b, const ButtonState& state) {
-                if (state.m_Pressed)
-                    CC_LOG_DEBUG("Gamepad button pressed: {}", b);
-                if (state.m_Released)
-                    CC_LOG_DEBUG("Gamepad button released: {}", b);
-            });
-
-            // prevent spammy output by only reporting axes that are out of the deadzone
-            if (gamepad.m_LeftStick != tg::vec2f::zero)
-                CC_LOG_DEBUG("Gamepad left stick: ({}, {})", gamepad.m_LeftStick[0], gamepad.m_LeftStick[1]);
-            if (gamepad.m_RightStick != tg::vec2f::zero)
-                CC_LOG_DEBUG("Gamepad right stick: ({}, {})", gamepad.m_RightStick[0], gamepad.m_RightStick[1]);
-            if (gamepad.m_LeftTrigger > 0.0)
-                CC_LOG_DEBUG("Gamepad left trigger: {}", gamepad.m_LeftTrigger);
-            if (gamepad.m_RightTrigger > 0.0)
-                CC_LOG_DEBUG("Gamepad right trigger: {}", gamepad.m_RightTrigger);
-        }
-    };
+    ActionMapper mapper;
+    SandboxView  view(k_sim_step_secs);
+    ChaseCamera  camera;
 
     double previous = cc::current_time_steady_secs();
 
@@ -212,7 +254,20 @@ int main(int argc, char* argv[]) {
 
         // simulation steps
         for (int i = 0; i < num_steps; ++i) {
-            game_step(input);
+            const CaptureState capture {
+                imgui.wants_mouse(),
+                imgui.wants_keyboard()
+            };
+
+            if (input.m_Keyboard[e_Key::escape].m_Pressed &&
+                !capture.m_Keyboard // not while typing in a textfield
+            )
+                window.close();
+
+            const auto actions = mapper.map(input, capture);
+            const auto ray     = view.cursor_ray_in_play_field(actions.m_AimCursor, window.client_size());
+
+            sandbox.step(actions, ray, k_sim_step_secs);
 
             input.end_step();
 
@@ -234,21 +289,26 @@ int main(int argc, char* argv[]) {
                 now - previous
             );
 
-            ImGui::Begin("Vespera");
-            ImGui::Text("frame: %.2f ms", (now - previous) * 1000.0);
-            ImGui::Text("steps this frame: %d", num_steps);
-            ImGui::InputText("text", ui_text);
-            if (ImGui::BeginChild("list", ImVec2(0, 150), ImGuiChildFlags_Borders))
-                for (int i = 0; i < 100; ++i)
-                    ImGui::Text("item %d", i);
-            ImGui::EndChild();
-            ImGui::End();
+            vespera::game::draw_sandbox_panel(
+                sandbox,
+                camera,
+                now - previous,
+                num_steps
+            );
 
             ImGui::Render();
         }
 
         // render the frame
-        if (!renderer.render_frame(window.client_size(), ImGui::GetDrawData()))
+        const auto& packet = view.build(
+            sandbox,
+            camera,
+            static_cast<float>(stepper.alpha()),
+            window.client_size(),
+            ImGui::GetDrawData()
+        );
+
+        if (!renderer.render_frame(window.client_size(), packet))
             cc::this_thread_sleep_secs(0.010); // minimized
 
         previous = now;

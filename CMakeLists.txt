@@ -108,7 +108,7 @@ if(PROJECT_IS_TOP_LEVEL)
         NAMESPACE  vespera::shaders
         SOURCE_DIR src/render/shaders
         LANGUAGE   sgl
-        SHADERS    triangle.sgl:*
+        SHADERS    lines.sgl:* bullets.sgl:*
     )
     # The generated .cc is shaped-core's code, written in its style: designated initializers that leave fields out.
     # It is compiled as part of vespera_engine, so it inherits Vespera's warnings-as-errors; exempt it from that one.
@@ -119,15 +119,24 @@ if(PROJECT_IS_TOP_LEVEL)
     )
 
     # The game. A future game gets its own game/<name>/ and executable.
-    add_executable(vespera)
+    # Everything but main.cpp is the vespera_game library, so tests under tests/game/ can link it.
+    # Its headers are included as "vespera/<file>.h".
+    add_library(vespera_game STATIC)
 
     file(GLOB_RECURSE VesperaGameSources CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/game/vespera/*.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/game/vespera/*.h"
         "${CMAKE_CURRENT_SOURCE_DIR}/game/vespera/*.inl"
     )
-    target_sources(vespera PRIVATE ${VesperaGameSources})
-    target_link_libraries(vespera PRIVATE vespera_engine)
+    list(FILTER VesperaGameSources EXCLUDE REGEX "/game/vespera/main\\.cpp$")
+
+    target_sources(vespera_game PRIVATE ${VesperaGameSources})
+    target_include_directories(vespera_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/game)
+    target_link_libraries(vespera_game PUBLIC vespera_engine)
+    vespera_target_defaults(vespera_game)
+
+    add_executable(vespera "${CMAKE_CURRENT_SOURCE_DIR}/game/vespera/main.cpp")
+    target_link_libraries(vespera PRIVATE vespera_game)
     # project(VERSION) is the single source of the version string.
     target_compile_definitions(vespera PRIVATE VESPERA_VERSION="${PROJECT_VERSION}")
     vespera_target_defaults(vespera)
@@ -166,6 +175,9 @@ if(PROJECT_IS_TOP_LEVEL)
 
         add_executable(${name} ${source})
         target_link_libraries(${name} PRIVATE vespera_engine)
+        if(name MATCHES "^game_")
+            target_link_libraries(${name} PRIVATE vespera_game)
+        endif()
         vespera_target_defaults(${name})
         add_test(NAME ${name} COMMAND ${name})
 

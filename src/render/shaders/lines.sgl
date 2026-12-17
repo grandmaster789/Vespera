@@ -1,0 +1,45 @@
+// world-space line segments
+// 2 vertices each
+// depth tested
+
+@inline binding Constants:
+    m_ViewProjection: mat4
+
+
+// the order is the same as LineVertex in render_packet.h
+// line_pass.cpp ensures that they match
+
+@vertex struct LineVertex:
+    m_Position: pos3
+    m_Color:    float4
+
+
+// the pipeline says which pixel format it is
+
+@pixel struct Target:
+    m_Color: float4
+
+struct PixelInput:
+    @position m_Position: hpos4
+    m_Color:              float4
+
+@vertex fun main_vs(v: LineVertex){ Constants } -> PixelInput:
+    return {
+        m_Position = Constants.m_ViewProjection * v.m_Position
+        m_Color    = v.m_Color
+    }
+
+@pixel fun main_ps(p: PixelInput) -> Target:
+    return {
+        m_Color = p.m_Color
+    }
+
+pipeline:
+    vertex               = main_vs
+    pixel                = main_ps
+    topology             = .line_list
+    cull                 = .none
+    depth_test           = true
+    depth_write          = true
+    depth_stencil_format = .depth32_float
+    format               = .host

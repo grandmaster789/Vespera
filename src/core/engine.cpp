@@ -48,6 +48,7 @@ namespace vespera::core {
     }
 
     void Engine::shutdown() {
+        cc::rec::flush_blocking(); // make sure we don't drop log messages
         cc::rec::unregister_listener(g_vespera_console_listener);
         cc::rec::shutdown();
     }
