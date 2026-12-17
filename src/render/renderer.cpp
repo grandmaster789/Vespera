@@ -180,6 +180,8 @@ namespace vespera::render {
             );
 
         // render the scene
+        // NOTE: Vulkan splits this scope at the first draw of each buffer uploaded above: sg can't yet
+        //       declare a buffer's access before a scope opens (shaped-core feat-sg-declare-scope-accesses-up-front).
         {
             // use transient depth texture creation so resize needs no special handling
             // (recycled with the epoch)

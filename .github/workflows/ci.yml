@@ -137,3 +137,21 @@ jobs:
           else
             ctest --preset ${{ matrix.preset }}
           fi
+
+      # If game_runs hangs (seen on arm64 lavapipe in M3), print every thread's stack.
+      # The ptrace policy only lets a parent attach, hence sudo.
+      - name: Stacks of a hung game (Linux)
+        if: failure() && runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get install -y --no-install-recommends gdb
+          xvfb-run -a bash -c '
+            build/${{ matrix.preset }}/vespera --exit-after-steps 60 &
+            pid=$!
+            sleep 30
+            if kill -0 $pid 2>/dev/null; then
+              sudo gdb -p $pid -batch -ex "set debuginfod enabled on" -ex "thread apply all bt" 2>&1 | tail -n 400
+              kill -9 $pid
+            else
+              wait $pid; echo "vespera exited with $? within 30 s"
+            fi'
