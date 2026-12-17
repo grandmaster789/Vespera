@@ -38,7 +38,12 @@ Why this way:
 1. Vespera playable in a Steam Frame **through SteamVR streaming** from a Windows or
    Linux x64 PC, using OpenXR.
 2. Vespera playable **without VR**, on a monitor with a gamepad or keyboard and mouse.
-3. Windows and Linux as equal first-class platforms. Both build in CI and pass tests.
+3. Windows and Linux as equal first-class platforms, x64 only. Both build in CI and
+   pass tests. The machines it must run on (decided 2026-12-17):
+   - Windows 10, which also streams to the Steam Frame, and Windows 11.
+   - SteamOS on a Steam Machine.
+   - Omarchy, an Arch-based desktop on Hyprland.
+   - Ubuntu as a CI platform only.
 4. A steady VR frame rate. The target is 90 Hz (11.1 ms per frame for everything),
    configurable upward. In VR a dropped frame is a comfort bug, not a cosmetic one.
 5. Music time is the game's master clock. Gameplay events land on musical positions,
@@ -50,10 +55,9 @@ Why this way:
 
 ## Non-goals (for Vespera; may return for a later game)
 
-- Running natively on the headset (Linux ARM64 standalone). CI keeps building and
-  testing on a native ARM64 runner (`ubuntu-26.04-arm`), so the engine keeps
-  compiling for ARM64. Shipping on the
-  headset waits for a game that needs it.
+- Running natively on the headset (Linux ARM64 standalone), and ARM64 in general.
+  None of the target machines is ARM64, so CI dropped its ARM64 lane on 2026-12-17.
+  Shipping on the headset waits for a game that needs it.
 - D3D12, Metal, WebGPU, macOS, mobile.
 - A general-purpose scene editor or imported-art pipeline. glTF import only if needed.
 - Networking and multiplayer.
@@ -72,8 +76,10 @@ Why this way:
 ## Constraints
 
 - C++23, CMake 3.28 or later, Ninja; presets `win-clang`, `linux-clang` and
-  `linux-clang-asan`; ARM64 is the `linux-clang` preset on a native ARM64 machine
-  (the qemu cross preset was dropped 2026-11-16). Warnings are errors.
+  `linux-clang-asan`. Warnings are errors.
+- CI: `win-clang` on Windows Server 2025 (no GPU), `linux-clang` and
+  `linux-clang-asan` on Ubuntu x64 with lavapipe. No CI runner exists for
+  Windows 10, SteamOS or Arch, so those are tested by hand.
 - Dependencies are kept minimal:
   - **shaped-core** (MIT), the foundation. Its libraries used here:
     - `clean-core` (containers, strings, memory, assertions)
@@ -86,7 +92,14 @@ Why this way:
     - `babel-serializer` where a file format is needed.
   - **OpenXR loader** (Khronos, Apache 2.0). Unavoidable for VR.
   - **Vulkan SDK / loader.**
-  - **OS APIs only** for the window, input and audio:
+  - **Steamworks SDK** (Valve, proprietary), because Vespera is to ship on Steam.
+    Its Steam Input API (`ISteamInput`) reads gamepads, the Steam Controller
+    included. Decided 2026-12-17.
+    - It comes from Valve's partner site and isn't committed to the repository. The
+      build works without it, and so does CI.
+    - It needs the Steam client running. Without Steam, gamepads fall back to XInput
+      and evdev.
+  - **OS APIs only** for the window, keyboard, mouse and audio:
     - Windows: Win32, Raw Input, XInput, WASAPI.
     - Linux: X11 through xcb, evdev, ALSA.
 - Minimum CPU: x86-64-v3 (AVX2), shaped-core's default `SC_X64_LEVEL`. Decided
@@ -236,6 +249,14 @@ plan written when we reach it.
 
 **Deepening, one system each:**
 
+- **M5.5 Steam Input** (added 2026-12-17; numbered so M6–M11 keep their names in
+  earlier posts and plans):
+  - Steamworks initialized with the test app ID 480, behind a build option that is
+    off when the SDK isn't present.
+  - Gamepads read through `ISteamInput` action sets, bound to the action layer, so
+    the Steam Controller works without Steam's virtual Xbox pad.
+  - Without Steam, gamepads fall back to XInput and evdev.
+
 - **M6 Look:**
   - **wireframe lines that hold still in motion.** Bloom hides jagged edges, but
     not lines thinner than a pixel flickering from frame to frame, and bloom then
@@ -261,8 +282,8 @@ plan written when we reach it.
 - **M10 Performance:** profiling markers, a job system if profiling demands one, frame
   pacing, and moving the bullet simulation to the GPU if the CPU version breaks its
   1 ms budget.
-- **M11 Ship:** Steamworks integration, packaging for Windows and Linux, and the Steam
-  page.
+- **M11 Ship:** the rest of Steamworks (the real app ID, the store's input
+  configuration), packaging for Windows and Linux, and the Steam page.
 
 ## Working model
 
@@ -311,9 +332,12 @@ plan written when we reach it.
 - **Generators run at load time on the player's machine** and are cached in
   `blob-cache`. Their output doesn't need to be bit-identical across platforms. Caches
   are per platform. `src/gen` ships in the game; `src/editor` doesn't.
-- **ARM64 CI** builds and tests natively on `ubuntu-26.04-arm`. Once hardware
-  backends exist, the ARM64 job may be limited to the code without hardware
-  dependencies (`src/core`, `src/gen`), until a game targets the headset natively.
+- **ARM64 CI:** dropped 2026-12-17. It existed to keep a native headset port
+  possible, which is a non-goal. In M3 its `game_runs` test deadlocked inside
+  lavapipe's `vkQueuePresentKHR` on ARM64 only. The x64 lanes never hit it.
+- **Wayland:** SteamOS (KDE in desktop mode, gamescope in game mode) and Omarchy
+  (Hyprland) are Wayland desktops. The xcb window runs on them through XWayland,
+  which all three ship, so the target list doesn't call for a Wayland backend yet.
 - **Editor in VR:** no. While in VR, a desktop mirror window shows the game view and
   the ImGui tools. A floating ImGui panel inside the headset is a later option.
 
@@ -322,4 +346,7 @@ plan written when we reach it.
 - Exact file formats for recipes and levels. Text-based, so diffs stay reviewable.
 - Whether to add a Wayland backend later. xcb works on X11 and on Wayland through
   XWayland, so it's enough for now.
+- Until M5.5, the Steam Controller, the owner's gamepad on Windows 10 and SteamOS,
+  works only when Steam launches the game: XInput and evdev then see the virtual
+  Xbox pad Steam Input creates.
 - The blog's hosting and format.

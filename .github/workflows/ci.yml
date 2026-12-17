@@ -26,8 +26,8 @@ jobs:
           # require_gpu: lavapipe is the GPU here, so a test that finds no usable Vulkan device
           # fails instead of skipping (see VESPERA_REQUIRE_GPU in the M2 plan).
           - { preset: linux-clang-asan, os: ubuntu-26.04,     require_gpu: 1 }
-          # Native arm64, the way shaped-core tests it.
-          - { preset: linux-clang,      os: ubuntu-26.04-arm, require_gpu: 1 }
+          # Optimized build; the targets are x64 only (ARM64 lane dropped 2026-12-17, see the roadmap spec).
+          - { preset: linux-clang,      os: ubuntu-26.04,     require_gpu: 1 }
 
     env:
       VESPERA_REQUIRE_GPU: ${{ matrix.require_gpu }}
@@ -138,8 +138,8 @@ jobs:
             ctest --preset ${{ matrix.preset }}
           fi
 
-      # If game_runs hangs (seen on arm64 lavapipe in M3), print every thread's stack.
-      # The ptrace policy only lets a parent attach, hence sudo.
+      # If game_runs hangs (seen on ARM64 lavapipe in M3, inside vkQueuePresentKHR), print every thread's stack.
+      # The ptrace policy only lets a parent attach, hence sudo; sudo drops DEBUGINFOD_URLS, so gdb is given the server.
       - name: Stacks of a hung game (Linux)
         if: failure() && runner.os == 'Linux'
         shell: bash
@@ -150,7 +150,7 @@ jobs:
             pid=$!
             sleep 30
             if kill -0 $pid 2>/dev/null; then
-              sudo gdb -p $pid -batch -ex "set debuginfod enabled on" -ex "thread apply all bt" 2>&1 | tail -n 400
+              sudo gdb -p $pid -batch -ex "set debuginfod enabled on" -ex "set debuginfod urls https://debuginfod.ubuntu.com" -ex "thread apply all bt" 2>&1 | tail -n 400
               kill -9 $pid
             else
               wait $pid; echo "vespera exited with $? within 30 s"
