@@ -11,7 +11,7 @@ older or newer ones may work too, but these are the ones that were actually run.
 | Git, with submodules | shaped-core is a submodule in `extern/shaped-core` | `git clone --recursive ...`, or `git submodule update --init --recursive` afterwards |
 | CMake 3.28 or newer | the build | `CMakePresets.json` uses preset version 8 |
 | Ninja | the presets' generator | |
-| Clang 19 or newer | shaped-core fails deep in clean-core's headers with older Clang; configure stops with a clear message | Windows uses `clang-cl` |
+| Clang 19 or newer | shaped-core fails deep in clean-core's headers with older Clang; configure stops with a clear message | Windows uses `clang-cl`; Clang 23 works too, see [Arch Linux](#arch-linux) |
 | `uv` | `sc_add_shader_package` runs shaped-core's shader package generator through `uv` at build time | `uv` downloads its own Python (3.14+), so the system Python doesn't matter |
 | Vulkan headers and loader | sg's Vulkan backend; without them configure stops (sg itself would only skip the backend with a status message) | per platform below |
 
@@ -100,6 +100,52 @@ pipx install uv
   Linux GPU runs there are not trustworthy; building and the non-GPU tests are fine.
 - sg's Vulkan backend probes for window-system headers at configure time; it needs `xcb/xcb.h` (from `libxcb1-dev`)
   for Vespera's window. Missing headers show up as a failed swapchain at runtime, not as a build error.
+
+### Arch Linux
+
+Known good as of 2026-12-17 on an Arch-based (Omarchy) desktop with a real GPU: both Linux presets build, and all
+tests pass on RADV and on lavapipe, with `VESPERA_REQUIRE_GPU=1`.
+
+| Package | Why | Known good |
+|---|---|---|
+| `clang` | compiler; Arch's default is new enough, so no `clang-21` override preset is needed | 23.1.5 |
+| `cmake`, `ninja` | build | 4.5.1, 1.13.2 |
+| `pkgconf`, `libxcb` | the xcb window; `libxcb` ships its headers, there is no separate `-dev` package | 3.0.11, 1.17.0 |
+| `vulkan-icd-loader` | Vulkan loader | 1.4.363 |
+| `vulkan-headers` | Vulkan headers; **not pulled in by the loader**, and without them configure stops with the "built without its Vulkan backend" message | 1.4.363 |
+| `vulkan-validation-layers` | what debug builds enable | 1.4.363.1 |
+| `vulkan-swrast` | lavapipe, the software Vulkan device CI runs on | Mesa 26.3.1 |
+| `vulkan-radeon` (or your GPU's Mesa/vendor driver) | the hardware device | Mesa 26.3.1 |
+| `vulkan-tools` | `vulkaninfo` | 1.4.363 |
+| `uv` | shader package generator; the Arch package installs to `/usr/bin`, so the build's PATH always sees it | 0.13.12 |
+| `xorg-server-xvfb` | only for running tests without a display; not needed from a desktop session | — |
+
+```
+sudo pacman -S --needed clang cmake ninja pkgconf libxcb uv \
+    vulkan-icd-loader vulkan-headers vulkan-validation-layers vulkan-tools vulkan-swrast
+```
+
+- **From a Wayland desktop no `xvfb-run` is needed.** The window is xcb, so it opens through XWayland on `$DISPLAY`;
+  plain `ctest --preset <name>` runs every test.
+- **Picking a device.** sg picks the device (on the machine above, the discrete R9700 over the iGPU and llvmpipe). To
+  run the tests on lavapipe the way CI does, restrict the loader to its ICD:
+  `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json ctest --preset <name>`.
+- **"Cannot open input device /dev/input/eventN: Permission denied"** at startup is expected: the gamepad backend tries
+  every evdev node, and keyboards and mice are only readable by the `input` group. Don't add yourself to `input` for
+  this: systemd's `70-uaccess.rules` tags joysticks `uaccess`, so the logged-in user can read a gamepad once it's
+  plugged in.
+
+#### Clang 23
+
+CI builds with Clang 21; Clang 23 (Arch's default) also builds both presets, with these differences:
+
+- **shaped-core gets new warnings**, all inside `extern/shaped-core`: `-Wunused-result` (ignored `[[nodiscard]]`
+  returns, mostly `remove_back()` in shaped-graphics-language and babel-data), `-Wswitch` and `-Wdangling-else`.
+  They don't fail the build because shaped-core is added with `SYSTEM` and isn't under Vespera's warnings-as-errors.
+  They are upstream's to fix; don't silence them from Vespera's CMake.
+- **Vespera's own code is warning-free under Clang 23** with `-Wall -Wextra -Wpedantic` as errors. Because CI only runs
+  Clang 21, a warning that is new in 23 would fail a local build here while CI stays green; build locally before
+  pushing, or for a one-off configure use `cmake --compile-no-warning-as-error`.
 
 ## Presets
 
