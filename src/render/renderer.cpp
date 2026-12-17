@@ -51,7 +51,7 @@ namespace vespera::render {
         cc::optional<BulletPass>             m_BulletPass;
         cc::optional<sg::buffer<LineVertex>> m_StaticLines;
 
-        bool m_PresentedOnce = false; // trying to fix a deadlock
+        bool m_PresentedOnce = false; // trying to circumvent a deadlock
     };
 
     cc::result<Renderer> Renderer::create(
@@ -220,6 +220,14 @@ namespace vespera::render {
         }
 
         // render the overlay in its own scope
+
+        // shortcut: sg's present deadlocks against a still-pending async upload (docs/upstream/bug-sg-vulkan-present-holds-queue-lock.md).
+        // The static lines and any new ImGui texture upload asynchronously and this frame waits on them, so drain before submit. Drop when sg fixes it.
+        bool drain = !m_Impl->m_PresentedOnce;
+        if (packet.m_Overlay && packet.m_Overlay->Textures)
+            for (const ImTextureData* tex : *packet.m_Overlay->Textures)
+                drain |= tex->Status == ImTextureStatus_WantCreate;
+
         if (packet.m_Overlay) {
             const auto frame = sr::imgui_routine::prepare(*cmd, packet.m_Overlay);
 
@@ -234,7 +242,7 @@ namespace vespera::render {
 
         // shortcut: sg's present deadlocks against a still-pending async upload (docs/upstream/bug-sg-vulkan-present-holds-queue-lock.md);
         // the first frame queues the static lines and ImGui's font atlas, so drain once before its submit. Drop when sg fixes it.
-        if (!m_Impl->m_PresentedOnce) {
+        if (drain) {
             (void)cc::async_blocking_get(ctx.idle_completion());
             m_Impl->m_PresentedOnce = true;
         }
