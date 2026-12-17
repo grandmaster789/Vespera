@@ -136,6 +136,9 @@ namespace vespera::render {
             lines,
             sg::buffer_usage::vertex_buffer
         );
+
+        // sg holds its queue lock through present, which can deadlock against a still-pending upload (lavapipe, M3 CI).
+        (void)cc::async_blocking_get(m_Impl->m_Context->idle_completion());
     }
 
     bool Renderer::render_frame(

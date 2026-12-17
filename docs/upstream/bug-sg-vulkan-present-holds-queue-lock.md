@@ -1,0 +1,96 @@
+---
+created: 2026-12-17
+tags: [vulkan, swapchain, threading, deadlock]
+refs:
+  - file: libs/graphics/shaped-graphics/backends/vulkan/src/shaped-graphics/backends/vulkan/vulkan_swapchain.cc
+  - file: libs/graphics/shaped-graphics/backends/vulkan/src/shaped-graphics/backends/vulkan/vulkan_upload_async.cc
+  - file: libs/graphics/shaped-graphics/backends/vulkan/src/shaped-graphics/backends/vulkan/vulkan_forward_waits.hh
+  - file: libs/graphics/shaped-graphics/backends/vulkan/src/shaped-graphics/backends/vulkan/vulkan_command_list.cc
+  - file: libs/graphics/shaped-graphics/backends/vulkan/src/shaped-graphics/backends/vulkan/vulkan_context.hh
+---
+
+<!-- Written in Vespera against shaped-core c6c96c7; to report upstream, copy to libs/graphics/shaped-graphics/docs/issues/. -->
+
+# present() holds queue_guard through vkQueuePresentKHR, which deadlocks against a pending async upload on lavapipe
+
+A frame that reads a buffer whose async upload hasn't been submitted yet can hang the process for good in `present()`.
+
+Seen in Vespera at shaped-core `c6c96c7`, on GitHub's Ubuntu 26.04 runners with lavapipe:
+- Mesa 26.2.4, "llvmpipe (LLVM 22.1.2)", under `xvfb-run`, so presentation goes through Mesa's X11 WSI.
+- Both x64 (256-bit) and ARM64 (128-bit) llvmpipe.
+- Release builds hang every time.
+- The ASan build of the same code passes, in about 8 s.
+- Not reproduced on a hardware driver yet.
+
+What Vespera does at startup:
+
+```cpp
+// about 43,000 line segments, uploaded once
+static_lines = ctx.persistent.create_buffer_from_data(lines, sg::buffer_usage::vertex_buffer);
+```
+
+The first frame draws that buffer, then calls `ctx.submit_command_list_and_present(swapchain, cmd)`.
+That call never returns.
+
+## Stacks
+
+From `gdb -p` after 30 s.
+Mesa's frames have no symbols:
+- **Main thread:** `main` → `Renderer::render_frame` → `sg::context::submit_command_list_and_present` → `vulkan_swapchain::present()` → six `libvulkan_lvp.so` frames → `pthread_cond_wait`.
+- **`sg-vulkan-upload` thread:** `vulkan_upload_actor::on_process` → `vulkan_upload_async_system::run_one_window` → `pthread_mutex_lock`.
+- **lavapipe's queue thread:** `pthread_cond_timedwait` inside `libvulkan_lvp.so`.
+- **The `WSI swapchain q` / `WSI swapchain e` threads:** waiting inside `libvulkan_lvp.so`.
+- **The rest are idle:** the llvmpipe workers, the download actors, `bcache`, the slib reload watcher and the async pool.
+
+Nothing is computing.
+
+## Cause
+
+Four things together:
+
+1. **The upload reserves its value when queued.**
+   `persistent.create_buffer_from_data` reserves the buffer's completion value at enqueue, and the upload actor submits the copy that signals it later.
+2. **The frame waits before the signal exists.**
+   The frame's command list waits on that value (`vulkan_command_list.cc`, the `add_async_wait` gathering).
+   `vulkan_forward_waits.hh` says this wait-before-signal is routine in sg.
+3. **Present blocks under the lock.**
+   `vulkan_swapchain::present()` calls `vkQueuePresentKHR` inside `_ctx.queue_guard().lock(...)` (`vulkan_swapchain.cc:398`).
+   lavapipe blocks in that call until the frame's rendering can run, and the rendering waits on the copy.
+   My guess at why lavapipe blocks: a software driver copies the finished image to the X server on the CPU, so it has to wait for the frame to finish.
+4. **The copy needs the same lock.**
+   The upload actor needs `queue_guard()` to submit the copy (`vulkan_upload_async.cc:243`, and `:315` / `:735` on the other paths).
+   It is the context's one queue lock, taken even where `has_dedicated_transfer_queue()` is true.
+
+So present waits for the copy, and the copy waits for present to release the lock.
+
+Whether the copy gets submitted before the first present is a race.
+It is lost reliably in a Release build, and won in an ASan build, which is slower everywhere.
+Any later `persistent` upload read by the next frame can hit the same race.
+
+sg has already met this class of hang.
+`vulkan_forward_waits.hh` and `docs/bugs-external/nvidia-device-create-vs-pending-wait-deadlock` describe a driver call that blocks while a forward wait has no signal queued.
+`device_driver_barrier` covers device create and destroy, but not present.
+
+## Workaround
+
+After the startup uploads, wait for sg to go idle before the first frame:
+
+```cpp
+static_lines = ctx.persistent.create_buffer_from_data(lines, sg::buffer_usage::vertex_buffer);
+(void)cc::async_blocking_get(ctx.idle_completion());
+```
+
+That blocks once, at load.
+It doesn't cover an upload made during play.
+
+## Suggested fix (not tested)
+
+`vkQueuePresentKHR` needs the queue externally synchronized, so present can't simply drop the lock.
+Instead, before taking `queue_guard()` for the present, wait outside the lock until every forward wait the frame's list queued has had its signal submitted.
+That is what `before_forward_wait` already does while a `device_driver_barrier` is up, and `forward_wait_state` already tracks the needed state.
+
+A narrower alternative is one lock per `VkQueue` where a dedicated transfer queue exists.
+That helps only where the copy and the present are on different queues, and I haven't checked whether lavapipe offers a dedicated transfer queue.
+
+A test that would catch this: on lavapipe, enqueue a large `persistent` upload, then at once draw it and present, a few times over.
+The test fails if present doesn't return within a timeout.
