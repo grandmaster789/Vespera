@@ -435,9 +435,9 @@
 - `main`: create the `Sandbox` with the rail's control points; generate terrain and city once and `renderer.set_static_lines`; each step `ActionMapper::map` with `CaptureState{imgui.wants_mouse(), imgui.wants_keyboard()}`, then `sandbox.step`; each frame `draw_sandbox_panel`, `view.build(..., stepper.alpha(), ...)`, `renderer.render_frame`. The M1 input logging goes; Escape still closes when the keyboard is not captured; `--exit-after-steps` still works (`game_runs`).
 - The panel: frame ms, steps this frame, live bullets, dropped spawns, hits, enemy health, bullet step ms (timed around `BulletPool::step`), and sliders for every `SandboxSettings` and `ChaseCamera` field.
 
-- [ ] **Step 1: Implement** `SandboxView`, the panel and the new `main`.
-- [ ] **Step 2: Run** all tests. Expected: PASS, `game_runs` included (it now runs the sandbox for 60 steps).
-- [ ] **Step 3: Check by hand on Windows** (WSL waits for Mesa, as in M2):
+- [x] **Step 1: Implement** `SandboxView`, the panel and the new `main`.
+- [x] **Step 2: Run** all tests. Expected: PASS, `game_runs` included (it now runs the sandbox for 60 steps).
+- [x] **Step 3: Check by hand on Windows** (all but the gamepad, checked 2026-12-17; the gamepad check is still owed) (WSL waits for Mesa, as in M2):
   - the loop is smooth at speed: no judder on straights or curves, none at the loop's wrap point
   - gamepad: left stick moves within the rectangle, right stick moves the reticle and fires past half deflection
   - keyboard and mouse: WASD moves, the cursor places the reticle, the left button fires; touching the other device takes over aiming
@@ -445,7 +445,7 @@
   - the panel shows at least 10,000 live bullets with the defaults, and the bullet step time in a Release build is about 1 ms or less
   - hits flash the ship and count; the enemy dies and respawns
   - minimise and restore: no NaN, no validation errors
-- [ ] **Step 4: Commit** `game: sandbox view and main loop`.
+- [x] **Step 4: Commit** `game: sandbox view and main loop`.
 
 ---
 
