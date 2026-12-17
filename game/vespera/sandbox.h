@@ -88,6 +88,7 @@ namespace vespera::game {
 
         float m_RingTimer = 0.0f; // number of seconds until the next ring
         float m_RingAngle = 0.0f; // in degrees
+        float m_RingScale = 1.0f; // in [0, 1]; this ring's share of the disc, varied per ring
         float m_ShotTimer = 0.0f; // cooldown in seconds
     };
 }

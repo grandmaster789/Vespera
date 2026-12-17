@@ -388,16 +388,16 @@
 - Pool bounds: twice the ship's rectangle, 5 m behind, 20 m beyond the enemy, 10 s maximum age. The enemy's sphere has a 2 m radius; one shot takes one health. Rings and shots fire on banked timers (the first on the first step), so the rate holds even when the interval isn't a whole number of steps.
 - The defaults reach the spec's 10,000 live: a bullet lives about 60 m / 22 m/s ≈ 2.7 s, so 256 per ring × 15 rings/s ≈ 10,400 live. The builder may retune them in Task 8 but keeps at least 10,000 live, and records the values in `m3.md`.
 
-- [ ] **Step 1: Write the failing test** `tests/game/test_sandbox.cpp`:
+- [x] **Step 1: Write the failing test** `tests/game/test_sandbox.cpp`:
   - `resolve_aim` with stick `(1, 0)`, ship `(2, 1)`, radius 20, distance 60: `(22, 1, 60)`; stick zero: `(2, 1, 60)`; source none: `(2, 1, 60)`; a cursor ray from `(0, 0, 0)` along `(0, 0, 1)`: `(0, 0, 60)`; a ray along `(1, 0, 0)` (parallel): `(2, 1, 60)`; a ray along `(0, 0, -1)` (away): `(2, 1, 60)`
   - `Sandbox` on the circle rail: after 120 steps of 1/120 s with no input, the rail distance advanced `m_RailSpeed` metres (within 1e-3) and the ship stayed at `(0, 0)`
   - with move `(1, 0)` for 10 s the ship's `x` stops at `m_HalfWidth`
   - after 1 s of steps the bullet count is `m_BulletsPerRing × m_RingsPerSec` within one ring (bullets fired from `z = 60` at 22 m/s are all still alive); `m_BulletsPerRing = 100000` is clamped to 512 (Review Focus 5)
   - fire held for 1 s spawns `m_ShotsPerSec` shots; shots that reach the enemy's sphere reduce its health; at 0 health the enemy is gone for `m_RespawnSecs`, then back at full health
-- [ ] **Step 2: Run** `ctest --preset win-clang -R game_test_sandbox`. Expected: build fails.
-- [ ] **Step 3: Implement** `resolve_aim` and `Sandbox::step`: advance the rail distance (wrapping), move and clamp the ship, weave the enemy, fire rings on a timer, fire shots towards the aim point, step both pools, apply shot hits to the enemy, count ship hits.
-- [ ] **Step 4: Run** the test. Expected: PASS.
-- [ ] **Step 5: Commit** `game: sandbox simulation`.
+- [x] **Step 2: Run** `ctest --preset win-clang -R game_test_sandbox`. Expected: build fails.
+- [x] **Step 3: Implement** `resolve_aim` and `Sandbox::step`: advance the rail distance (wrapping), move and clamp the ship, weave the enemy, fire rings on a timer, fire shots towards the aim point, step both pools, apply shot hits to the enemy, count ship hits.
+- [x] **Step 4: Run** the test. Expected: PASS.
+- [x] **Step 5: Commit** `game: sandbox simulation`.
 
 ---
 

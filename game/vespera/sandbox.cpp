@@ -9,15 +9,16 @@
 #include <utility>
 
 namespace {
-    constexpr float k_enemy_radius     = 2.0f;   // in meters
-    constexpr float k_max_per_sec      = 120.0f; // rings and shots; at most one per 120hz step
+    constexpr float k_enemy_radius     = 2.0f;      // in meters
+    constexpr float k_max_per_sec      = 120.0f;    // rings and shots; at most one per 120hz step
     constexpr int   k_max_ring_bullets = 512;
-    constexpr float k_bounds_scale     = 2.0f;   // bullets live in twice the ship's rectangle
-    constexpr float k_bounds_behind    = 5.0f;   // meters behind the ship
-    constexpr float k_bounds_beyond    = 20.0f;  // meters beyond the enemy
-    constexpr float k_max_age          = 10.0f;  // in seconds; slow bullets will still die
-    constexpr float k_weave_rate_x     = 0.7f;   // radians per second (NOTE most angular constants so far have been in degrees)
+    constexpr float k_bounds_scale     = 2.0f;      // bullets live in twice the ship's rectangle
+    constexpr float k_bounds_behind    = 5.0f;      // meters behind the ship
+    constexpr float k_bounds_beyond    = 20.0f;     // meters beyond the enemy
+    constexpr float k_max_age          = 10.0f;     // in seconds; slow bullets will still die
+    constexpr float k_weave_rate_x     = 0.7f;      // radians per second (NOTE most angular constants so far have been in degrees)
     constexpr float k_weave_rate_y     = 0.45f;
+    constexpr float k_ring_scale_step  = 0.618034f; // golden ratio - successive rings spread evenly over the disc
 
     float deg2rad(float degrees) {
         return degrees * tg::pi<float> / 180.0f;
@@ -172,7 +173,7 @@ namespace vespera::game {
             // if the enemy's dead, start the respawn timer
             if (state.m_EnemyHealth <= 0.0f) {
                 state.m_EnemyHealth  = 0.0f;
-                state.m_RespawnTimer = settings.m_RespawnSecs;
+                state.m_RespawnTimer = std::max(settings.m_RespawnSecs, dt); // make the timer last at least one step (in case m_RespawnSecs is 0)
             }
         }
     }
@@ -192,6 +193,8 @@ namespace vespera::game {
         const int num_bullets = std::clamp(settings.m_BulletsPerRing, 1, k_max_ring_bullets);
 
         while (m_RingTimer <= 0.0f) {
+            const float spread = settings.m_Spread * std::sqrt(m_RingScale); // spread evenly by area
+
             for (int i = 0; i < num_bullets; ++i) {
                 const float angle = deg2rad(
                     m_RingAngle +
@@ -201,8 +204,8 @@ namespace vespera::game {
 
                 const tg::vec3f direction = tg::normalize(
                     tg::vec3f(
-                        std::cos(angle) * settings.m_Spread,
-                        std::sin(angle) * settings.m_Spread,
+                        std::cos(angle) * spread,
+                        std::sin(angle) * spread,
                         -1.0f
                     )
                 );
@@ -214,6 +217,7 @@ namespace vespera::game {
             }
 
             m_RingAngle = std::fmod(m_RingAngle + settings.m_RingTurnDeg, 360.0f);
+            m_RingScale = std::fmod(m_RingScale + k_ring_scale_step, 1.0f);
             m_RingTimer += 1.0f / rate;
         }
     }

@@ -8,7 +8,6 @@
 #include <cstdlib>
 
 #include "input/actions.h"
-#include "typed-geometry/linalg/fwd.hh"
 
 namespace {
     using vespera::game::Sandbox;
@@ -179,9 +178,16 @@ int main() {
                 sandbox.bullets().count() -
                 expected_bullet_count
             ) <= settings.m_BulletsPerRing,
-            "One secound should fire the rings per second, within one ring"
+            "One second should fire the rings per second, within one ring"
         );
         CC_ASSERT_ALWAYS(sandbox.state().m_Hits == 0, "No bullet should reach the ship within a second");
+    }
+
+    // the pattern has no safe spot in the center
+    {
+        auto sandbox = make_sandbox();
+        run(sandbox, Actions(), 20 * k_steps_1sec);
+        CC_ASSERT_ALWAYS(sandbox.state().m_Hits > 0, "A ship that stays in the center should get hit");
     }
 
     // an enormous ring is clamped
