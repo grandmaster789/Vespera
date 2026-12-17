@@ -1,0 +1,27 @@
+// sgl syntax looks like a bit like a mix between glsl and rust
+//
+// no @format; the pipeline says which format it is
+@pixel struct target:
+    color:float4
+
+struct pixel_input:
+    @position position: hpos4
+
+// 3 corners from the vertex index; there is no vertex buffer
+@vertex fun main_vs(@vertex_index v: int) -> pixel_input:
+    let x = if v == 0 => -0.5 else (if v == 1 => 0.5 else 0.0)
+    let y = if v == 2 => 0.5 else -0.5
+    return {
+        position = hpos4(x, y, 0.0, 1.0)
+    }
+
+@pixel fun main_ps(p: pixel_input) -> target:
+    return {
+        color = float4(1.0, 0.5, 0.0, 1.0)
+    }
+
+pipeline:
+    vertex = main_vs
+    pixel  = main_ps
+    cull   = .none
+    format = .host
