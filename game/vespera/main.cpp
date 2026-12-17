@@ -44,7 +44,8 @@ namespace {
     using vespera::rail::Rail;
 
     // closed loop of about 3km
-    tg::pos3f k_rail_points[] = {
+    // neighboring points are 200-350m apart and differ at most 25m in height (keep slope steepness in mind)
+    const tg::pos3f k_rail_points[] = {
         tg::pos3f(   0, 30, -500),
         tg::pos3f( 300, 35, -450),
         tg::pos3f( 550, 45, -250),
