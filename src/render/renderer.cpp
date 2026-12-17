@@ -237,7 +237,7 @@ namespace vespera::render {
 
         auto x = cc::async_blocking_get(
             ctx.epochs_in_flight_completion(
-            swapchain.buffer_count() - 1 // -1: sg reuses acquire  semaphores per back buffer; see bug-sg-vulkan-acquire-semaphore-reuse
+            swapchain.buffer_count() - 1 // -1: sg reuses acquire  semaphores per frame; see bug-sg-vulkan-acquire-semaphore-reuse
             )
         );
 

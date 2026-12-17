@@ -1,6 +1,6 @@
 # M1: Window and input
 
-At the end of M0, Vespera could start, initialize clean-core, log a line and exit cleanly. For M1 I wanted to turn that into the skeleton of a game: a native window on Windows and Linux, keyboard, mouse and gamepad input, and a fixed-step loop that survives a debugger break without exploding afterwards.
+At the end of [M0](000-why-build-an-engine.md#m0-foundation), Vespera could start, initialize clean-core, log a line and exit cleanly. For M1 I wanted to turn that into the skeleton of a game: a native window on Windows and Linux, keyboard, mouse and gamepad input, and a fixed-step loop that survives a debugger break without exploding afterwards.
 
 There are still no pixels to show. This milestone is still about setting up infrastructure - a window to host the graphics in, reading from typical input devices, and making sure everything still works on both Windows and Linux.
 
@@ -16,7 +16,7 @@ Input is not just a snapshot of what is down right now, though. Gameplay also ne
 
 **Edges are latches.** A button has a `down` flag plus `pressed` and `released` latches. If a key goes down and up between two frames, both latches remain set until the end of the next simulation step. If one frame produces several catch-up steps, only the first step sees the edge. Comparing two frames would lose the tap; leaving the latch set forever would repeat it.
 
-That is also why I call `InputState::end_step()` after every simulation step rather than once after a whole batch. The OS may poll once per frame, but gameplay consumes input at the simulation rate.
+That is also why I call `InputState::end_step()` after every simulation step rather than once after a whole batch. The OS may poll once per frame, but gameplay consumes input at the simulation rate. ([M3's action layer](003-flat-slice.md#the-action-layer-keeps-devices-out-of-the-game) builds on both halves: a press latch takes over aiming, the held flag fires.)
 
 Here is one key's latches over two frames. In the first, W is tapped so quickly that it goes down and up before the frame's single poll, and the frame then runs two catch-up steps. In the second, W is held and the OS sends a repeat.
 
@@ -64,11 +64,11 @@ Unplugging has to preserve information too. `GamepadState::disconnect()` release
 
 evdev adds a few platform-specific rules. Stick Y is negated because evdev reports +y downward. On most pads the d-pad arrives as [`ABS_HAT0X` and `ABS_HAT0Y`](https://docs.kernel.org/input/event-codes.html#ev-abs) axes rather than buttons; some drivers report `BTN_DPAD_*` buttons instead, which M1 does not handle yet. If the kernel reports [`SYN_DROPPED`](https://docs.kernel.org/input/event-codes.html#ev-syn), the backend discards partial events until `SYN_REPORT` and then re-reads the full key and axis state with `EVIOCGKEY` and `EVIOCGABS` (the [evdev interface](https://docs.kernel.org/input/input.html#evdev)).
 
-A device that cannot be opened with `EACCES` is logged once per path and then ignored. The game keeps running without a pad. The normalization maths is unit-tested on both operating systems, but the device layer itself is not automated because CI has no gamepad. Stick direction, face-button naming, unplug/replug and the no-pad case remain manual checks.
+A device that cannot be opened with `EACCES` is logged once per path and then ignored. The game keeps running without a pad. The normalization math is unit-tested on both operating systems, but the device layer itself is not automated because CI has no gamepad. Stick direction, face-button naming, unplug/replug and the no-pad case remain manual checks.
 
 ## A clock that survives stalls
 
-The fixed-step clock banks elapsed time and returns how many simulation steps are due. `alpha()` is the leftover fraction of a step, kept for rendering interpolation later. The simulation rate and display rate are separate; the current 120 Hz rate is a placeholder until M3 has gameplay worth measuring.
+The fixed-step clock banks elapsed time and returns how many simulation steps are due. `alpha()` is the leftover fraction of a step, kept for rendering interpolation later (the pattern from Glenn Fiedler's [Fix Your Timestep!](https://gafferongames.com/post/fix_your_timestep/); [M3](003-flat-slice.md#the-play-field-travels-with-the-ship) is where it gets used). The simulation rate and display rate are separate; the current 120 Hz rate is a placeholder until M3 has gameplay worth measuring. (M3 kept it.)
 
 A long stall must not turn into a long catch-up burst. `FixedStep` runs at most eight steps per advance and empties the bank when it hits that cap. A ten-second debugger break therefore produces eight steps, not 1,200. Keeping the remainder would preserve less than one visible step after the stall, so I drop it.
 
@@ -80,7 +80,7 @@ The integrated loop polls the window and then the gamepad, advances the clock wi
 
 **My first integrated loop got three details wrong.** It passed time since startup to `FixedStep::advance()` instead of an elapsed delta, slept once per due simulation step, and called `end_step()` once after the whole batch. The fix uses `now - previous`, consumes edges per step, and sleeps once after the batch. None of those mistakes is dramatic in isolation, but together they break the relationship between the clock and the input state.
 
-The sleep itself needs help on Windows. The default scheduler tick is about 15.6 ms, so a short sleep can take much longer than requested. A scoped `cc::scoped_scheduler_tick` asks the OS for a 1 ms tick (on Windows through [`timeBeginPeriod`](https://learn.microsoft.com/en-us/windows/win32/api/timeapi/nf-timeapi-timebeginperiod)) while the loop is alive. This is explicitly temporary: M2's vsync present is expected to pace the frame instead.
+The sleep itself needs help on Windows. The default scheduler tick is about 15.6 ms, so a short sleep can take much longer than requested. A scoped `cc::scoped_scheduler_tick` asks the OS for a 1 ms tick (on Windows through [`timeBeginPeriod`](https://learn.microsoft.com/en-us/windows/win32/api/timeapi/nf-timeapi-timebeginperiod)) while the loop is alive. This is explicitly temporary: M2's vsync present is expected to pace the frame instead (and [it does](002-first-pixels.md#what-a-frame-is)).
 
 Escape closes the window and the loop exits with code 0. Window-creation failure logs an error and returns 1; a missing or unparseable `--exit-after-steps` value returns 2. That flag exists so CI can run the game for a known number of simulation steps instead of waiting for a window close. The `game_runs` test uses 60 steps with a ten-second timeout and takes about 0.6 seconds locally.
 
@@ -95,7 +95,7 @@ Most standard library uses had direct replacements that seem somewhat better beh
 - `std::vector` became `cc::vector`
 - `std::span` became `cc::span`
 - `std::expected<T, std::string>` became `cc::result<T>`
-- `std::unique_ptr` became `cc::unique_ptr` (verified to work with the pimpl idiom)
+- `std::unique_ptr` became `cc::unique_ptr` (verified to work with the [pimpl idiom](https://en.cppreference.com/w/cpp/language/pimpl))
 
 etc.
 
@@ -136,6 +136,6 @@ Removing `choco install ninja` saved another twelve seconds because Ninja was al
 
 ## Where M1 ends
 
-M1 ends with a native window on both platforms, one shared input state, keyboard and mouse translation, one polled gamepad, and a fixed-step main loop that exits cleanly. The clock, input maths and window behavior have automated tests; the smoke test runs the real loop for a known number of steps.
+M1 ends with a native window on both platforms, one shared input state, keyboard and mouse translation, one polled gamepad, and a fixed-step main loop that exits cleanly. The clock, input math and window behavior have automated tests; the smoke test runs the real loop for a known number of steps.
 
-I still have a black window. M2 gives it a Vulkan swapchain and the first triangle, which is the point where all of this platform work finally becomes visible.
+I still have a black window. [M2](002-first-pixels.md) gives it a Vulkan swapchain and the first triangle, which is the point where all of this platform work finally becomes visible.
