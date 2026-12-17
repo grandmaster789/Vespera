@@ -69,7 +69,7 @@ int main() {
         );
         CC_ASSERT_ALWAYS(is_near(ahead.m_Right,                      tg::vec3f(1, 0, 0), 1e-6f), "Right should be +x when looking along +z");
         CC_ASSERT_ALWAYS(is_near(ahead.m_Up,                         tg::vec3f(0, 1, 0), 1e-6f), "Up should be +y when looking along +z");
-        CC_ASSERT_ALWAYS(is_near(ahead.to_world(tg::vec3f(1, 2, 3)), tg::pos3f(1, 2, 3), 1e-6f), "Local x/y/z should be right/up/forward");
+        CC_ASSERT_ALWAYS(is_near(ahead.to_world(tg::pos3f(1, 2, 3)), tg::pos3f(1, 2, 3), 1e-6f), "Local x/y/z should be right/up/forward");
     }
 
     // flat circle loop

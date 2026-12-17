@@ -15,7 +15,7 @@ namespace vespera::rail {
             tg::pos3f position,
             tg::vec3f forward
         );
-        [[nodiscard]] tg::pos3f to_world(tg::vec3f local) const; // local (right, up, forward)
+        [[nodiscard]] tg::pos3f to_world(tg::pos3f local) const; // local position (right, up, forward)
         [[nodiscard]] tg::vec3f to_world_direction(tg::vec3f local) const;
 
         tg::pos3f m_Position;

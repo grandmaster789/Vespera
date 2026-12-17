@@ -405,7 +405,8 @@
 
 **Files:**
 - Create: `game/vespera/sandbox_view.h`, `game/vespera/sandbox_view.cpp`
-- Modify: `game/vespera/main.cpp`
+- Modify: `game/vespera/main.cpp`, `game/vespera/sandbox.h/.cpp` (`SandboxState::m_BulletStepSecs`, timed around the bullets' `BulletPool::step`)
+- Test: `tests/game/test_sandbox_view.cpp` (Review Focus 2: a zero-size window gives a finite view-projection and cursor ray)
 
 **Interfaces:**
 - Consumes: everything above.
@@ -421,9 +422,10 @@
       // Builds the frame's packet into storage it owns (reused every frame, no allocation once warm).
       class SandboxView {
       public:
+          explicit SandboxView(float step_secs); // for drawing bullets at (alpha - 1) x step
           const render::RenderPacket& build(const Sandbox& sandbox, const ChaseCamera& camera,
                                             float alpha, tg::vec2i client_size, ImDrawData* overlay);
-          [[nodiscard]] render::Ray cursor_ray_in_play_field(tg::pos2i cursor, tg::vec2i client_size) const; // from the last build
+          [[nodiscard]] tg::ray3f cursor_ray_in_play_field(tg::pos2i cursor, tg::vec2i client_size) const; // from the last build
       };
 
       void draw_sandbox_panel(Sandbox& sandbox, ChaseCamera& camera, double frame_secs, int steps_this_frame);

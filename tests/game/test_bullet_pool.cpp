@@ -4,8 +4,8 @@
 #include <clean-core/common/assert.hh>
 #include <clean-core/record/log.hh>
 #include <clean-core/container/fixed_array.hh>
+#include <clean-core/common/time.hh>
 
-#include <chrono>
 #include <cmath>
 
 namespace {
@@ -190,14 +190,16 @@ int main() {
             );
         }
 
-        auto start = std::chrono::steady_clock::now();
+        auto start = cc::current_time_steady_secs();
+
 
         int num_hits = 0;
         for (int i = 0; i < k_num_steps; ++i)
             num_hits += pool.step(k_dt, k_ship, 0.5f, relaxed);
 
-        auto elapsed = std::chrono::steady_clock::now() - start;
-        auto average = std::chrono::duration<double, std::micro>(elapsed).count() / k_num_steps;
+        constexpr float k_microsecs_per_sec = 1'000'000.0f;
+        auto elapsed = cc::current_time_steady_secs() - start;
+        auto average = elapsed * k_microsecs_per_sec / k_num_steps;
 
         CC_ASSERT_ALWAYS(pool.count() == k_num_bullets && num_hits == 0, "None of the bullets should reach the ship within a second");
 

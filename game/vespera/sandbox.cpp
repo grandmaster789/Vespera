@@ -1,6 +1,8 @@
 #include "sandbox.h"
 
 #include <clean-core/string/format.hh>
+#include <clean-core/common/time.hh>
+
 #include <typed-geometry/linalg/vec_ops.hh>
 #include <typed-geometry/scalar/constants.hh>
 
@@ -146,12 +148,15 @@ namespace vespera::game {
             state.m_Ship[1]
         );
 
+        // this is the most likely bottleneck, so keep a profile of this step
+        const double step_start = cc::current_time_steady_secs();
         const int hits = m_Bullets.step(
             dt,
             ship_xy,
             settings.m_HitRadius,
             bounds
         );
+        state.m_BulletStepSecs = static_cast<float>(cc::current_time_steady_secs() - step_start);
 
         state.m_Hits += hits;
         if (hits == 0)

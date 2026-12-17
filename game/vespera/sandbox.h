@@ -41,12 +41,13 @@ namespace vespera::game {
         tg::pos2f m_Ship;
         tg::pos2f m_PreviousShip;
         tg::pos3f m_Enemy;
-        float     m_EnemyHealth  = 0.0f;
-        float     m_RespawnTimer = 0.0f; // number of seconds until the enemy is back
+        float     m_EnemyHealth          = 0.0f;
+        float     m_RespawnTimer         = 0.0f; // number of seconds until the enemy is back
         tg::pos3f m_AimPoint;
-        int       m_Hits            = 0;    // number of ships hit since the start
-        float     m_SecondsSinceHit = 1e9f; // used to create a hit flash
-        float     m_Time            = 0.0f; // simulated seconds
+        int       m_Hits                 = 0;    // number of times the ship was hit
+        float     m_SecondsSinceHit      = 1e9f; // used to create a hit flash
+        float     m_Time                 = 0.0f; // simulated seconds
+        float     m_BulletStepSecs       = 0.0f; // wall-clock time of the last step(...) call for the bullets
     };
 
     // the aim point in play-field coordinates, on the plane z (settings.m_AimDistance)

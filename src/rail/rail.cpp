@@ -74,8 +74,14 @@ namespace vespera::rail {
         return result;
     }
 
-    tg::pos3f RailFrame::to_world(tg::vec3f local) const {
-        return m_Position + to_world_direction(local);
+    tg::pos3f RailFrame::to_world(tg::pos3f local) const {
+        return m_Position + to_world_direction(
+            tg::vec3f(
+                local[0],
+                local[1],
+                local[2]
+            )
+        );
     }
 
     tg::vec3f RailFrame::to_world_direction(tg::vec3f local) const {
