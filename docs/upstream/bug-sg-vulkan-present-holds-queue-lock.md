@@ -73,15 +73,26 @@ sg has already met this class of hang.
 
 ## Workaround
 
-After the startup uploads, wait for sg to go idle before the first frame:
+Waiting for idle right after the startup uploads isn't enough, which CI showed.
+`sr::imgui_routine` creates its font atlas while the first frame is recorded, and the atlas goes out on the same async path, with that frame's list waiting on it (`imgui_routine.cc:195`).
+So the wait has to come after recording and before the submit:
 
 ```cpp
-static_lines = ctx.persistent.create_buffer_from_data(lines, sg::buffer_usage::vertex_buffer);
-(void)cc::async_blocking_get(ctx.idle_completion());
+// ... record the frame, ImGui included ...
+if (first_frame)
+    (void)cc::async_blocking_get(ctx.idle_completion());
+ctx.submit_command_list_and_present(swapchain, cc::move(cmd));
 ```
 
-That blocks once, at load.
-It doesn't cover an upload made during play.
+That blocks once.
+It doesn't cover an async upload made later, such as a new ImGui texture or a `persistent` buffer created during play.
+
+## Hardware Mesa drivers may hit it too (not checked)
+
+If I remember Mesa's common queue code correctly, `vk_queue_wait_before_present` makes present wait until every submit already queued has been handed to the kernel.
+A submit that waits on a signal nobody has queued yet can't be handed over.
+RADV and ANV move to threaded submission when they see a wait-before-signal.
+If that's right, this deadlock isn't specific to lavapipe, and it reaches AMD and Intel GPUs on Linux.
 
 ## Suggested fix (not tested)
 

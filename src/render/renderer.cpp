@@ -50,6 +50,8 @@ namespace vespera::render {
         cc::optional<LinePass>               m_LinePass;
         cc::optional<BulletPass>             m_BulletPass;
         cc::optional<sg::buffer<LineVertex>> m_StaticLines;
+
+        bool m_PresentedOnce = false; // trying to fix a deadlock
     };
 
     cc::result<Renderer> Renderer::create(
@@ -136,9 +138,6 @@ namespace vespera::render {
             lines,
             sg::buffer_usage::vertex_buffer
         );
-
-        // sg holds its queue lock through present, which can deadlock against a still-pending upload (lavapipe, M3 CI).
-        (void)cc::async_blocking_get(m_Impl->m_Context->idle_completion());
     }
 
     bool Renderer::render_frame(
@@ -231,6 +230,13 @@ namespace vespera::render {
 
             auto pass = cmd->raster.render_to(info);
             (void)sr::imgui_routine::execute(pass, frame); // declines while its shaders are still compiling
+        }
+
+        // shortcut: sg's present deadlocks against a still-pending async upload (docs/upstream/bug-sg-vulkan-present-holds-queue-lock.md);
+        // the first frame queues the static lines and ImGui's font atlas, so drain once before its submit. Drop when sg fixes it.
+        if (!m_Impl->m_PresentedOnce) {
+            (void)cc::async_blocking_get(ctx.idle_completion());
+            m_Impl->m_PresentedOnce = true;
         }
 
         ctx.submit_command_list_and_present(
