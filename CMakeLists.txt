@@ -154,9 +154,10 @@ if(PROJECT_IS_TOP_LEVEL)
     # The timeout makes a loop that never exits fail instead of hanging CI.
     add_test(NAME game_runs COMMAND vespera --exit-after-steps 60)
     # 77 = no usable Vulkan device (Windows CI has no driver); CTest reports it as skipped.
-    # Timeout: 3.6 s measured on the ASan lane (lavapipe), most of it the first frame's shader compile.
+    # Timeout: M3 measured 8.1 s on the ASan lane (lavapipe) and over 30 s on ARM64 lavapipe.
+    # 120 s is a measurement run, to tell slow frames from a hang; tighten it once that's known.
     set_tests_properties(game_runs PROPERTIES
-        TIMEOUT 30
+        TIMEOUT 120
         SKIP_RETURN_CODE 77
         ENVIRONMENT "${VesperaGpuTestEnvironment}"
     )
