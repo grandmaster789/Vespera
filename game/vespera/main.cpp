@@ -72,8 +72,8 @@ namespace {
         tg::pos2f max_extent(-1e9f, -1e9f);
 
         for (const auto& pt: k_rail_points) {
-            min_extent = tg::pos2f(std::min(min_extent[0], pt[0]), std::min(min_extent[1], pt[1]));
-            max_extent = tg::pos2f(std::max(max_extent[0], pt[0]), std::max(max_extent[1], pt[1]));
+            min_extent = tg::pos2f(std::min(min_extent[0], pt[0]), std::min(min_extent[1], pt[2]));
+            max_extent = tg::pos2f(std::max(max_extent[0], pt[0]), std::max(max_extent[1], pt[2]));
         }
 
         min_extent = tg::pos2f(min_extent[0] - k_landscape_margin, min_extent[1] - k_landscape_margin);
