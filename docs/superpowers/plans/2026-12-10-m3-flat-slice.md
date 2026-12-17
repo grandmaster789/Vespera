@@ -455,6 +455,6 @@
 - Modify: `docs/blog/notes/m3.md` (kept during Tasks 1-8)
 - Create: `docs/blog/003-flat-slice.md`, images under `docs/blog/images/m3-*`
 
-- [ ] **Step 1:** Make sure the notes cover: the rigid play field and why bullets live in the rail's frame; arc-length parameterisation; the never-rolling frame; interpolation and the `alpha − 1` fix; the crossing hit test and the measured step time; the render packet as the game/engine boundary; the action layer and last device wins.
-- [ ] **Step 2:** The owner drafts the post; the assistant fact-checks it and adds diagrams (candidates: the play-field frame on a curved rail, one step's bullet data flow).
-- [ ] **Step 3: Commit** `docs: M3 notes and blog post`.
+- [x] **Step 1:** Make sure the notes cover: the rigid play field and why bullets live in the rail's frame; arc-length parameterisation; the never-rolling frame; interpolation and the `alpha − 1` fix; the crossing hit test and the measured step time; the render packet as the game/engine boundary; the action layer and last device wins.
+- [x] **Step 2:** The owner drafts the post; the assistant fact-checks it and adds diagrams (candidates: the play-field frame on a curved rail, one step's bullet data flow).
+- [x] **Step 3: Commit** `docs: M3 notes and blog post`.
