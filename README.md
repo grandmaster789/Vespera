@@ -11,5 +11,5 @@ Build instructions:
 - Install the tools for your platform: Clang 19+, CMake, Ninja, `uv` and the Vulkan SDK/packages. [docs/building.md](docs/building.md) lists exactly what, why, and the versions known to work, per platform.
 - Once per checkout: `uv run extern/shaped-core/extern/sqlite/fetch-sqlite.py`
 - Windows: configure from a VS developer shell; shaped-core's `ConfigureEnvironment` checks for it.
-- Presets: `win-clang`, `linux-clang`, `linux-clang-asan`.
+- Presets: `win-clang`, `win-clang-debug`, `linux-clang`, `linux-clang-debug`, `linux-clang-asan`. `win-clang` and `linux-clang` are Release builds; see [docs/building.md](docs/building.md#presets).
 - Build and test: `cmake --preset <name> && cmake --build --preset <name> && ctest --preset <name>`

@@ -334,7 +334,10 @@ plan written when we reach it.
   are per platform. `src/gen` ships in the game; `src/editor` doesn't.
 - **ARM64 CI:** dropped 2026-12-17. It existed to keep a native headset port
   possible, which is a non-goal. In M3 its `game_runs` test deadlocked inside
-  lavapipe's `vkQueuePresentKHR` on ARM64 only. The x64 lanes never hit it.
+  lavapipe's `vkQueuePresentKHR`. The deadlock is not ARM64-specific: Release builds
+  hang on x64 lavapipe too, and the ASan lane only passes on timing
+  (docs/upstream/bug-sg-vulkan-present-holds-queue-lock.md). Vespera works around it
+  by draining before the submit of any frame that reads a fresh async upload.
 - **Wayland:** SteamOS (KDE in desktop mode, gamescope in game mode) and Omarchy
   (Hyprland) are Wayland desktops. The xcb window runs on them through XWayland,
   which all three ship, so the target list doesn't call for a Wayland backend yet.

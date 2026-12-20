@@ -52,7 +52,7 @@ uv run extern/shaped-core/extern/sqlite/fetch-sqlite.py
 
 ## Linux
 
-| Package / tool | Why | Known good (WSL, Ubuntu 24.04.4) | Known good (CI, Ubuntu 26.04 x64 and arm64) |
+| Package / tool | Why | Known good (WSL, Ubuntu 24.04.4) | Known good (CI, Ubuntu 26.04 x64) |
 |---|---|---|---|
 | `clang-21` | compiler; Ubuntu 24.04's default `clang` is 18, too old | 21.1.8 from apt.llvm.org | runner's `clang-21` |
 | `cmake`, `ninja-build` | build | 3.28.3, 1.11.1 | runner's |
@@ -151,9 +151,14 @@ CI builds with Clang 21; Clang 23 (Arch's default) also builds both presets, wit
 
 | Preset | Platform | Notes |
 |---|---|---|
-| `win-clang` | Windows | Debug, `clang-cl` |
-| `linux-clang` | Linux | Debug, `clang`/`clang++` (CI passes `clang-21`) |
-| `linux-clang-asan` | Linux | AddressSanitizer + UBSan, mimalloc off |
+| `win-clang` | Windows | Release, `clang-cl` |
+| `win-clang-debug` | Windows | Debug, `clang-cl`: Vulkan validation layers and `CC_ASSERT`s on; not built in CI |
+| `linux-clang` | Linux | Release, `clang`/`clang++` (CI passes `clang-21`) |
+| `linux-clang-debug` | Linux | Debug: Vulkan validation layers and `CC_ASSERT`s on; not built in CI |
+| `linux-clang-asan` | Linux | Debug + AddressSanitizer + UBSan, mimalloc off |
+
+- Release builds run the game (and `game_runs`) without Vulkan validation layers and with `CC_ASSERT` compiled out;
+  the `tests/render/` tests enable validation themselves in every build type.
 
 ```
 cmake --preset <name>
@@ -163,8 +168,12 @@ ctest --preset <name>          # on Linux without a display: xvfb-run -a ctest -
 
 ## Exit code 77 and `VESPERA_REQUIRE_GPU`
 
-Planned for M2 Tasks 3 and 4; not implemented yet. The CI lanes already set the variable.
+Implemented in `game/vespera/main.cpp` and `tests/render/test_passes.cpp`; CTest registers 77 as the skip code for
+`game_runs` and every `tests/render/` test.
 
-- A test or the game returns 77 when there is no usable Vulkan device, and CTest reports that as skipped.
-- With `VESPERA_REQUIRE_GPU=1` in the environment, "no usable device" fails instead. The Linux CI lanes set it, so a
-  lavapipe that loses sg's device floor turns CI red rather than skipping every GPU test.
+- The game or a GPU test returns 77 when creating the Vulkan context fails, and CTest reports that as skipped.
+  Any context-creation failure counts, not only "no usable device", so on a machine that has a GPU a skipped GPU
+  test is worth a look.
+- With `VESPERA_REQUIRE_GPU=1` in the environment, that failure returns 1 instead. The Linux CI lanes set it, so a
+  lavapipe that loses sg's device floor turns CI red rather than skipping every GPU test. The Windows lane doesn't:
+  its runner has no Vulkan driver, so its GPU tests always skip.
