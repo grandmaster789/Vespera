@@ -29,6 +29,13 @@ void platform_specific_keyrelease(vespera::platform::NativeWindow native) {
     PostMessageW(static_cast<HWND>(native.m_Hwnd), WM_KEYUP, 'W', (0x11 << 16) | 1);
 }
 
+void platform_specific_wheel_up(vespera::platform::NativeWindow native) {
+    using vespera::platform::NativeWindow;
+
+    CC_ASSERT_ALWAYS(native.m_Discriminator == NativeWindow::e_Discriminator::windows, "Expected the hwnd field active");
+    PostMessageW(static_cast<HWND>(native.m_Hwnd), WM_MOUSEWHEEL, MAKEWPARAM(0, WHEEL_DELTA), 0);
+}
+
 #elif VESPERA_PLATFORM == VESPERA_PLATFORM_LINUX
 
 #include <platform/linux/platform_linux.h>
@@ -116,6 +123,36 @@ void platform_specific_keyrelease(vespera::platform::NativeWindow native) {
     send_key_event(native, false);
 }
 
+void platform_specific_wheel_up(vespera::platform::NativeWindow native) {
+    using vespera::platform::NativeWindow;
+
+    CC_ASSERT_ALWAYS(native.m_Discriminator == NativeWindow::e_Discriminator::linux_xcb, "Expected the xcb field active");
+    auto* connection = static_cast<xcb_connection_t*>(native.m_XcbConnection);
+    auto window = static_cast<xcb_window_t>(native.m_XcbWindow);
+    auto screens = xcb_setup_roots_iterator(xcb_get_setup(connection));
+
+    // X11 reports a wheel notch up as a press of button 4
+    xcb_button_press_event_t event {};
+    event.response_type = XCB_BUTTON_PRESS | 0x80;
+    event.detail = 4;
+    event.time = XCB_CURRENT_TIME;
+    event.root = screens.data->root;
+    event.event = window;
+    event.same_screen = 1;
+
+    auto cookie = xcb_send_event_checked(
+        connection,
+        0,
+        window,
+        XCB_EVENT_MASK_BUTTON_PRESS,
+        reinterpret_cast<const char*>(&event)
+    );
+    auto* error = xcb_request_check(connection, cookie);
+    CC_ASSERT_ALWAYS(error == nullptr, "Expected the synthetic button event to be accepted");
+    std::free(error);
+    xcb_flush(connection);
+}
+
 #else
 #error "Unsupported platform"
 #endif
@@ -172,6 +209,16 @@ int main() {
             break;
     }
     CC_ASSERT_ALWAYS(is.m_Keyboard[vespera::input::e_Key::w].m_Released, "Expecting platform-specific keyrelease messages to manipulate the keyboard state");
+
+    // the wheel reaches both the game's input state and the per-frame input ImGui reads
+    platform_specific_wheel_up(native);
+    for (int i = 0; i < 100; ++i) {
+        win.poll_events(is);
+        if (win.frame_input().m_Wheel != 0.0f)
+            break;
+    }
+    CC_ASSERT_ALWAYS(win.frame_input().m_Wheel == 1.0f,  "Expecting a wheel notch up in the frame input");
+    CC_ASSERT_ALWAYS(is.m_Mouse.m_WheelDelta    == 1.0f, "Expecting a wheel notch up in the mouse state");
 
     platform_specific_close(native);
     for (int i = 0; i < 100 && !win.close_requested(); ++i)

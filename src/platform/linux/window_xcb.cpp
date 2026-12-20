@@ -235,11 +235,12 @@ namespace vespera::platform {
                 const bool pressed = type == XCB_BUTTON_PRESS;
 
                 if (button->detail == 4 || button->detail == 5) {
+                    // X11 reports each wheel notch as a press/release pair of button 4 (up) or 5 (down)
                     if (pressed) {
-                        if (button->detail == 4)
-                            m_InputState->m_Mouse.m_WheelDelta += 1.0f;
-                        else
-                            m_InputState->m_Mouse.m_WheelDelta -= 1.0f;
+                        const float delta = button->detail == 4 ? 1.0f : -1.0f;
+
+                        m_FrameInput.m_Wheel               += delta;
+                        m_InputState->m_Mouse.m_WheelDelta += delta;
                     }
 
                     break;

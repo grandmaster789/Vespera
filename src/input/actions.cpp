@@ -50,7 +50,11 @@ namespace vespera::input {
         if (right_stick.length() > k_stick_fire_threshold)
             result.m_Fire = true;
 
-        if (mouse_free && mouse[e_MouseButton::left].m_Down)
+        // m_Pressed: a click that went down and up between two polls still fires once
+        if (mouse_free && (
+            mouse[e_MouseButton::left].m_Down ||
+            mouse[e_MouseButton::left].m_Pressed
+        ))
             result.m_Fire = true;
 
         return result;

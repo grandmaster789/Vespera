@@ -51,7 +51,10 @@ namespace vespera::render {
         cc::optional<BulletPass>             m_BulletPass;
         cc::optional<sg::buffer<LineVertex>> m_StaticLines;
 
-        bool m_PresentedOnce = false; // trying to circumvent a deadlock
+        // Set while an async upload may still be pending that the next frame reads; that frame then waits for idle
+        // before its submit (docs/upstream/bug-sg-vulkan-present-holds-queue-lock.md). Starts set for the first frame,
+        // which reads ImGui's font atlas.
+        bool m_DrainBeforeSubmit = true;
     };
 
     cc::result<Renderer> Renderer::create(
@@ -83,8 +86,11 @@ namespace vespera::render {
         CC_ASSERT_ALWAYS(nw.is_valid(), "Expected a sg::NativeWindow to be constructed");
 
         // create swapchain
+        // 3 back buffers: render_frame waits until at most buffer_count - 1 frames are in flight
+        // (see bug-sg-vulkan-acquire-semaphore-reuse), so 3 keeps the CPU one frame ahead of the GPU
         sg::swapchain_description sc_desc = {
-            .window = nw
+            .window       = nw,
+            .buffer_count = 3
         };
 
         auto swapchain = ctx->try_create_swapchain(sc_desc);
@@ -138,6 +144,9 @@ namespace vespera::render {
             lines,
             sg::buffer_usage::vertex_buffer
         );
+
+        // the upload is async and the next frame reads it
+        m_Impl->m_DrainBeforeSubmit = true;
     }
 
     bool Renderer::render_frame(
@@ -223,7 +232,7 @@ namespace vespera::render {
 
         // shortcut: sg's present deadlocks against a still-pending async upload (docs/upstream/bug-sg-vulkan-present-holds-queue-lock.md).
         // The static lines and any new ImGui texture upload asynchronously and this frame waits on them, so drain before submit. Drop when sg fixes it.
-        bool drain = !m_Impl->m_PresentedOnce;
+        bool drain = m_Impl->m_DrainBeforeSubmit;
         if (packet.m_Overlay && packet.m_Overlay->Textures)
             for (const ImTextureData* tex : *packet.m_Overlay->Textures)
                 drain |= tex->Status == ImTextureStatus_WantCreate;
@@ -240,11 +249,9 @@ namespace vespera::render {
             (void)sr::imgui_routine::execute(pass, frame); // declines while its shaders are still compiling
         }
 
-        // shortcut: sg's present deadlocks against a still-pending async upload (docs/upstream/bug-sg-vulkan-present-holds-queue-lock.md);
-        // the first frame queues the static lines and ImGui's font atlas, so drain once before its submit. Drop when sg fixes it.
         if (drain) {
             (void)cc::async_blocking_get(ctx.idle_completion());
-            m_Impl->m_PresentedOnce = true;
+            m_Impl->m_DrainBeforeSubmit = false;
         }
 
         ctx.submit_command_list_and_present(

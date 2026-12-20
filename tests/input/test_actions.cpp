@@ -93,6 +93,21 @@ int main() {
         CC_ASSERT_ALWAYS(actions.m_AimSource == e_AimSource::stick, "Touching the stick should retake aim");
     }
 
+    // a click that went down and up between two polls still fires
+    {
+        ActionMapper mapper;
+        InputState   input;
+        input.m_Mouse[e_MouseButton::left].press();
+        input.m_Mouse[e_MouseButton::left].release();
+
+        auto actions = mapper.map(input, {});
+        CC_ASSERT_ALWAYS(actions.m_Fire, "A tap within one poll should fire");
+        input.end_step();
+
+        actions = mapper.map(input, {});
+        CC_ASSERT_ALWAYS(!actions.m_Fire, "A tap should fire for one step only");
+    }
+
     // ImGui holding the mouse prevents fire/aim
     {
         ActionMapper mapper;

@@ -83,6 +83,11 @@ int main() {
     CC_ASSERT_ALWAYS(arena.create<Foo>() == nullptr,                                "Expected create to fail when full");
     CC_ASSERT_ALWAYS(arena.create_array<int>(1).empty(),                            "Expected create_array to fail when full");
 
+    // a count whose byte size wraps around must fail rather than allocate the wrapped size
+    arena.reset();
+    CC_ASSERT_ALWAYS(arena.create_array<Foo>(SIZE_MAX / sizeof(Foo) + 1).empty(), "Expected a wrapping count to fail");
+    CC_ASSERT_ALWAYS(arena.bytes_available() == arena.capacity(),                 "A failed create_array must not consume space");
+
     // Padding larger than the remaining space
     {
         alignas(16) cc::fixed_array<std::byte, 1024> raw = {};

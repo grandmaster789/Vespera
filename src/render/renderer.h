@@ -45,7 +45,7 @@ namespace vespera::render {
 
         // Persistent lines (for the landscape)
         // Drawn every frame, replacing the previous set
-        // Only call this outside of a frame
+        // Only call this outside of a frame; the next frame waits for the GPU to go idle before its submit
         void set_static_lines(cc::span<const LineVertex> lines);
 
     private:

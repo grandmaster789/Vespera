@@ -25,7 +25,8 @@ namespace vespera::core {
         std::is_default_constructible_v<T> &&
         std::is_trivially_destructible_v<T>
     cc::span<T> Arena::create_array(size_t count) {
-        CC_ASSERT(count <= SIZE_MAX / sizeof(T), "would overflow");
+        if (count > SIZE_MAX / sizeof(T))
+            return {}; // sizeof(T) * count would wrap
 
         auto* bytes = try_allocate(sizeof(T) * count, alignof(T));
 
