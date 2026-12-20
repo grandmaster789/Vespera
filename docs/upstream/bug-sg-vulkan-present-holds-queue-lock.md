@@ -11,7 +11,7 @@ refs:
 
 <!-- Written in Vespera against shaped-core c6c96c7; to report upstream, copy to libs/graphics/shaped-graphics/docs/issues/. -->
 
-# present() holds queue_guard through vkQueuePresentKHR, which deadlocks against a pending async upload on lavapipe
+# present() holds queue_guard through vkQueuePresentKHR, which deadlocks against a pending async upload on lavapipe and RADV
 
 A frame that reads a buffer whose async upload hasn't been submitted yet can hang the process for good in `present()`.
 
@@ -20,7 +20,11 @@ Seen in Vespera at shaped-core `c6c96c7`, on GitHub's Ubuntu 26.04 runners with 
 - Both x64 (256-bit) and ARM64 (128-bit) llvmpipe.
 - Release builds hang every time.
 - The ASan build of the same code passes, in about 8 s.
-- Not reproduced on a hardware driver yet.
+
+Also seen on a hardware driver, on 2026-12-18 (see [Reproduced on RADV](#reproduced-on-radv)):
+- AMD Radeon AI PRO R9700, "RADV GFX1201", Mesa 26.3.1 (Arch Linux), x86_64.
+- An X11 window through XWayland on a Hyprland desktop, so presentation goes through Mesa's X11 WSI here too.
+- Release build, Clang 23.1.5.
 
 What Vespera does at startup:
 
@@ -87,12 +91,38 @@ ctx.submit_command_list_and_present(swapchain, cc::move(cmd));
 That blocks once.
 It doesn't cover an async upload made later, such as a new ImGui texture or a `persistent` buffer created during play.
 
-## Hardware Mesa drivers may hit it too (not checked)
+Vespera now drains before the submit of any frame that may read a fresh async upload:
+- the first frame (ImGui's font atlas),
+- the frame after each `Renderer::set_static_lines` (a `persistent` upload),
+- a frame whose ImGui draw data has a texture in `ImTextureStatus_WantCreate`.
 
-If I remember Mesa's common queue code correctly, `vk_queue_wait_before_present` makes present wait until every submit already queued has been handed to the kernel.
-A submit that waits on a signal nobody has queued yet can't be handed over.
-RADV and ANV move to threaded submission when they see a wait-before-signal.
-If that's right, this deadlock isn't specific to lavapipe, and it reaches AMD and Intel GPUs on Linux.
+Each drain is a full `idle_completion()` wait on the render thread, so the frames that need one stall.
+
+## Reproduced on RADV
+
+The section that stood here guessed that hardware Mesa drivers hit this too.
+They do: it reproduces on RADV, on the machine listed at the top.
+
+Hang rates over a 20 to 40 s `timeout`, Release build, same machine, both drivers selected with `VK_DRIVER_FILES`:
+
+| Vespera build | RADV (R9700) | lavapipe (LLVM 23.1.5) |
+|---|---|---|
+| Drain disabled, startup only | 2 of 3 hang | 4 of 5 hang |
+| `persistent` re-upload of the 43k-segment landscape every 10 frames, drain only on the first frame | 3 of 3 hang | 3 of 3 hang |
+| Same re-uploads, drain re-armed after each one | 0 of 5 hang | 0 of 5 hang |
+| Shipping code (all drains on), startup only | 0 of 10 hang | 0 of 10 hang |
+
+The hung RADV process, from a core dump (`SIGABRT`, then `coredumpctl debug`; Mesa's frames have no symbols):
+- **Main thread:** `main` → `Renderer::render_frame` → `sg::context::submit_command_list_and_present` → `vulkan_swapchain::present()` → five `libvulkan_radeon.so` frames → `drmSyncobjTimelineWait` → `ioctl`.
+- **`sg-vulkan-upload` thread:** `vulkan_upload_actor::on_process` → `vulkan_upload_async_system::run_one_window` → `pthread_mutex_lock`.
+- **The rest:** idle in `pthread_cond_wait` / `pthread_cond_timedwait`.
+
+So the cycle is the one in [Cause](#cause): RADV's present waits on a timeline point whose signal only the upload's copy submit provides,
+and the upload thread can't submit that copy while present holds `queue_guard()`.
+On RADV present waits in the kernel on the syncobj, where lavapipe waits on a condition variable; that difference doesn't matter here.
+
+Not checked: ANV (Intel), and NVIDIA's proprietary driver on Linux.
+The Windows NVIDIA machine Vespera is developed on hasn't shown the hang, which says nothing about whether the cycle is possible there.
 
 ## Suggested fix (not tested)
 
@@ -103,5 +133,6 @@ That is what `before_forward_wait` already does while a `device_driver_barrier` 
 A narrower alternative is one lock per `VkQueue` where a dedicated transfer queue exists.
 That helps only where the copy and the present are on different queues, and I haven't checked whether lavapipe offers a dedicated transfer queue.
 
-A test that would catch this: on lavapipe, enqueue a large `persistent` upload, then at once draw it and present, a few times over.
+A test that would catch this: on lavapipe or RADV, enqueue a large `persistent` upload, then at once draw it and present, a few times over.
 The test fails if present doesn't return within a timeout.
+Repeating the upload every few frames, as in the table above, made it hang in every run on both drivers.
