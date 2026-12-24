@@ -4,12 +4,13 @@
 #include <clean-core/container/vector.hh>
 
 namespace vespera::audio {
-    constexpr int k_sample_rate   = 48'000; // Hz
-    constexpr int k_channels      = 2;
-    constexpr int k_beats_per_bar = 4;
+    constexpr int    k_sample_rate   = 48'000; // Hz
+    constexpr int    k_channels      = 2;
+    constexpr int    k_beats_per_bar = 4;
+    constexpr double k_default_bpm   = 174.0;
 
     struct Tempo {
-        double m_BeatsPerMinute = 174.0;
+        double m_BeatsPerMinute = k_default_bpm;
     };
 
     [[nodiscard]] constexpr double frames_per_beat(Tempo t);
