@@ -193,7 +193,8 @@ The contract, for frame time `now` with `n` steps due:
 **Detecting a 16th**, in the sandbox:
 
 - With `r` rings per beat, a step crosses a grid line when `floor(beats x r)` is larger than it was for the latest beat position seen, and isn't negative.
-- The latest position only moves forward. A clock that steps back can't fire the same 16th twice; the sandbox waits until it catches up.
+- The latest position ignores a step back of up to one beat, so a clock correction can't fire the same 16th twice.
+  A larger step back, as after a debugger pause or system sleep, is adopted without firing. Otherwise the enemy would stay silent until the music caught up.
 - **At most one ring per step.** After a stall that skipped several 16ths, the newest one fires and the rest are dropped. This is M3's "don't bank rings" rule.
 - While the enemy is dead, grid lines pass unused. It returns on the grid.
 
@@ -240,9 +241,12 @@ Destruction runs in reverse: the audio thread is joined before the samples go, o
 - **by hand, on Windows and on Linux**: the loop has no clicks, the pulse and rings stay on the beat for 10 minutes, the offset moves them, unplugging the device leaves the game running
 - **by hand, still owed from M3**: the gamepad on screen
 
+## Measured
+
+- WASAPI on the dev machine (2026-12-24, a throwaway program): the origin stays within 0.05 ms, and an underrun freezes the position, so the origin moves later by the length of the gap. The clock follows it. Details in Task 5 of the plan.
+
 ## Not verified yet
 
-- What WASAPI's position does during an underrun. The clock handles either answer; the device test should show which.
 - That ALSA's `default` device reaches PipeWire on SteamOS and Omarchy, and how accurate `snd_pcm_delay` is through it.
 - That the CI runners have no audio device.
 - How much latency each OS leaves unreported. The hand check gives a first number.
