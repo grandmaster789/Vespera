@@ -11,6 +11,8 @@ namespace {
     using vespera::audio::Loop;
     using vespera::gen::DrumBar;
 
+    constexpr double k_bpm = 174.0;
+
     //         0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15
     // kick    x                             x
     // snare               x                       x
@@ -40,7 +42,7 @@ namespace {
 
         return generate_drum_loop(
             seed,
-            Tempo { .m_BeatsPerMinute = 174.0f },
+            Tempo { .m_BeatsPerMinute = k_bpm },
             bars
         );
     }
@@ -70,7 +72,7 @@ int main() {
 
     // Length
     {
-        constexpr double expected_length = bars.size() * k_beats_per_bar * k_sample_rate * 60.0 / k_default_bpm;
+        constexpr double expected_length = bars.size() * k_beats_per_bar * k_sample_rate * 60.0 / k_bpm;
 
         CC_ASSERT_ALWAYS(std::abs(loop.m_LengthFrames - expected_length) < 1e-6, "Two bars should last 8 beats");
         CC_ASSERT_ALWAYS(loop.m_Samples.size() == 132'414,                       "The buffer should hold the length rounded up");
@@ -87,8 +89,8 @@ int main() {
         for (const float sample: loop.m_Samples)
             CC_ASSERT_ALWAYS(
                 std::isfinite(sample) &&
-                sample > -1.0f &&
-                sample < 1.0f,
+                sample >= -1.0f &&
+                sample <= 1.0f,
                 "Samples should be in [-1, 1]"
             );
     }
@@ -115,11 +117,11 @@ int main() {
         const Loop    kick     = make_loop(1, single);
 
         // align everything to second scale
-        // 174 bmp                == 2.9 beats per second
-        // 4 beats per bar        == 1.3793 seconds per bar
-        // 16 positions per bar   == 0.0862 seconds per bar position
-        // 8th bar position       == 0.6897 seconds into the loop
-        // round(0.6897 x 48'000) == sample position 33'103
+        // 174 bpm                  == 2.9 beats per second
+        // 4 beats per bar          == 1.3793 seconds per bar
+        // 16 positions per bar     == 0.0862 seconds per bar position
+        // 8th bar position         == 0.689655 seconds into the loop
+        // round(0.689655 x 48'000) == sample position 33'103
         constexpr cc::isize k_start  = 33'103;
         constexpr cc::isize k_window = k_sample_rate * 50 / 1000; // 50ms
 
