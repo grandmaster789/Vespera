@@ -1,5 +1,6 @@
 #include "audio/audio_format.h"
 #include "gen/drum_loop.h"
+#include "io/wav.h"
 
 #include <clean-core/common/assert.hh>
 #include <clean-core/container/span.hh>
@@ -144,6 +145,13 @@ int main() {
 
         for (const float sample: silence.m_Samples)
             CC_ASSERT_ALWAYS(sample == 0.0f, "A default constructed loop should be silent");
+    }
+
+    // I/O
+    {
+        using vespera::io::encode_wav;
+
+        encode_wav(loop, "test_drum_loop.wav");
     }
 
     return 0;
