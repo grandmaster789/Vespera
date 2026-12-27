@@ -1,11 +1,14 @@
 #include "mixer.h"
 
 #include <cmath>
+#include <utility>
+
+#include <clean-core/common/utility.hh>
 
 namespace {
     // Currently a Loop lasts 132'413.793 frames, but a repeat can only start on a whole frame
-    // Here we calculate each start from the repeat number by just rounding up.
-    // After 10 minutes this puts the music 1ms behind the clock.
+    // Here we calculate each start from the repeat number by rounding to the nearest frame.
+    // Because it is calculated from a repeat number, the error never exceeds over half a frame.
     std::int64_t repeat_start(
         std::int64_t repeat,
         double       length_frames
