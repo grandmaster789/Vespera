@@ -99,7 +99,9 @@ if(PROJECT_IS_TOP_LEVEL)
     elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         find_package(PkgConfig REQUIRED)
         pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb)
-        target_link_libraries(vespera_engine PRIVATE PkgConfig::XCB)
+        # alsa: audio output (libasound2-dev on Ubuntu, alsa-lib on Arch).
+        pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
+        target_link_libraries(vespera_engine PRIVATE PkgConfig::XCB PkgConfig::ALSA)
     endif()
 
     vespera_target_defaults(vespera_engine)
@@ -184,11 +186,6 @@ if(PROJECT_IS_TOP_LEVEL)
         file(RELATIVE_PATH name ${CMAKE_CURRENT_SOURCE_DIR}/tests ${source})
         string(REGEX REPLACE "\\.cpp$" "" name ${name})
         string(REPLACE "/" "_" name ${name})
-
-        # Windows-only until the ALSA backend lands (M4 Task 6).
-        if(name STREQUAL "platform_test_audio_output" AND NOT CMAKE_SYSTEM_NAME STREQUAL "Windows")
-            continue()
-        endif()
 
         add_executable(${name} ${source})
         target_link_libraries(${name} PRIVATE vespera_engine)
