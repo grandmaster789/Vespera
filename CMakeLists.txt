@@ -205,10 +205,13 @@ if(PROJECT_IS_TOP_LEVEL)
         endif()
 
         # Audio device test: 77 = no audio device (CI runners have none), reported as skipped.
+        # No leak detection: opening ALSA's default device through PipeWire's plugin leaks about 21 KB each time,
+        # also in a program without any Vespera code. The other ASan and UBSan checks stay on.
         if(name STREQUAL "platform_test_audio_output")
             set_tests_properties(${name} PROPERTIES
                 TIMEOUT 30
                 SKIP_RETURN_CODE 77
+                ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0"
             )
         endif()
     endforeach()
