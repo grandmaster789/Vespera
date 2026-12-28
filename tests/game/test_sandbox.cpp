@@ -188,7 +188,6 @@ int main() {
             k_steps_1sec
         );
 
-        // fired from z=60 at 22 m/s
         // 2.9 beats: 16ths 0 to 11, with accents on 0, 4 and 8
         CC_ASSERT_ALWAYS(sandbox.bullets().count() == 3 * 512 + 9 * 256, "One second should fire 3 accents and 9 other rings");
         CC_ASSERT_ALWAYS(sandbox.state().m_Hits == 0, "No bullet should reach the ship within a second");
