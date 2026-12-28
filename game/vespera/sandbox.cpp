@@ -11,16 +11,17 @@
 #include <utility>
 
 namespace {
-    constexpr float k_enemy_radius     = 2.0f;      // in meters
-    constexpr float k_max_per_sec      = 120.0f;    // rings and shots; at most one per 120hz step
-    constexpr int   k_max_ring_bullets = 512;
-    constexpr float k_bounds_scale     = 2.0f;      // bullets live in twice the ship's rectangle
-    constexpr float k_bounds_behind    = 5.0f;      // meters behind the ship
-    constexpr float k_bounds_beyond    = 20.0f;     // meters beyond the enemy
-    constexpr float k_max_age          = 10.0f;     // in seconds; slow bullets will still die
-    constexpr float k_weave_rate_x     = 0.7f;      // radians per second (NOTE most angular constants so far have been in degrees)
-    constexpr float k_weave_rate_y     = 0.45f;
-    constexpr float k_ring_scale_step  = 0.618034f; // golden ratio - successive rings spread evenly over the disc
+    constexpr float k_enemy_radius       = 2.0f;      // in meters
+    constexpr float k_max_per_sec        = 120.0f;    // only for shots; at most one per 120hz step
+    constexpr int   k_max_rings_per_beat = 4;
+    constexpr int   k_max_ring_bullets   = 512;
+    constexpr float k_bounds_scale       = 2.0f;      // bullets live in twice the ship's rectangle
+    constexpr float k_bounds_behind      = 5.0f;      // meters behind the ship
+    constexpr float k_bounds_beyond      = 20.0f;     // meters beyond the enemy
+    constexpr float k_max_age            = 10.0f;     // in seconds; slow bullets will still die
+    constexpr float k_weave_rate_x       = 0.7f;      // radians per second (NOTE most angular constants so far have been in degrees)
+    constexpr float k_weave_rate_y       = 0.45f;
+    constexpr float k_ring_scale_step    = 0.618034f; // golden ratio - successive rings spread evenly over the disc
 
     float deg2rad(float degrees) {
         return degrees * tg::pi<float> / 180.0f;
@@ -81,6 +82,7 @@ namespace vespera::game {
     void Sandbox::step(
         const input::Actions& actions,
         const tg::ray3f&      cursor_ray_in_playfield,
+        double                beats,
         float                 dt
     ) {
         const auto& settings = m_Settings;
@@ -99,12 +101,12 @@ namespace vespera::game {
         // update ship position, clamped to rectangle
         state.m_PreviousShip = state.m_Ship;
         state.m_Ship = tg::pos2f(
-            std::clamp(
+            cc::clamp(
                 state.m_Ship[0] + actions.m_Move[0] * settings.m_ShipSpeed * dt,
                 -settings.m_HalfWidth,
                 settings.m_HalfWidth
             ),
-            std::clamp(
+            cc::clamp(
                 state.m_Ship[1] + actions.m_Move[1] * settings.m_ShipSpeed * dt,
                 -settings.m_HalfHeight,
                 settings.m_HalfHeight
@@ -132,7 +134,7 @@ namespace vespera::game {
             settings
         );
 
-        fire_rings(dt);
+        fire_rings(beats);
         fire_shots(actions, dt);
 
         const PlayBounds bounds = {
@@ -183,48 +185,62 @@ namespace vespera::game {
         }
     }
 
-    // a ring of bullets from the enemy, aimed at the ships plane
-    // each ring turned a little further
-    void Sandbox::fire_rings(float dt) {
-        const auto& settings = m_Settings;
-        const float rate     = std::clamp(settings.m_RingsPerSec, 0.0f, k_max_per_sec);
+    void Sandbox::fire_rings(double beats) {
+        const auto&  settings = m_Settings;
+        const double previous = m_State.m_Beats;
 
-        m_RingTimer -= dt;
-        if (rate <= 0.0f || m_State.m_RespawnTimer > 0.0f) {
-            m_RingTimer = std::max(m_RingTimer, 0.0f); // don't bank rings while not firing
+        if (beats <= previous) {
+            if (beats < previous - 1.0)
+                m_State.m_Beats = beats; // if a large jump back is needed, continue from there
+
+            return; // a small jump back can be a clock correction, just wait until the music catches up
+        }
+
+        m_State.m_Beats = beats;
+
+        const int rings_per_beat = cc::clamp(settings.m_RingsPerBeat, 0, k_max_rings_per_beat);
+        if (rings_per_beat == 0 || m_State.m_RespawnTimer > 0.0f)
             return;
+
+        // fire when this step() call crossed a grid line
+        // line numbers the 16ths - ie. beat 2.6 * 4 = 10.4 ~> line 10. If the previous step was line 9 this step crossed
+        const double line = std::floor(beats * rings_per_beat);
+        if (line < 0.0 || line <= std::floor(previous * rings_per_beat))
+            return;
+
+        const bool is_accent   = std::fmod(line, rings_per_beat) == 0.0; // NOTE line comes from std::floor so it's ok to compare exactly here
+        const int  num_bullets = cc::clamp(
+            is_accent ?
+                settings.m_BulletsPerAccent :
+                settings.m_BulletsPerRing,
+            1,
+            k_max_ring_bullets
+        );
+        const float spread = settings.m_Spread * std::sqrt(m_RingScale); // evenly spread by area
+
+        for (int i = 0; i < num_bullets; ++i) {
+            const float angle = deg2rad(
+                m_RingAngle +
+                360.0f * static_cast<float>(i) /
+                static_cast<float>(num_bullets)
+            );
+
+            const tg::vec3f direction = tg::normalize(
+                tg::vec3f(
+                    std::cos(angle) * spread,
+                    std::sin(angle) * spread,
+                    -1.0f
+                )
+            );
+
+            m_Bullets.spawn(
+                m_State.m_Enemy,
+                direction * settings.m_BulletSpeed
+            ); // if the pool is full, extra bullets are quietly dropped
         }
 
-        const int num_bullets = std::clamp(settings.m_BulletsPerRing, 1, k_max_ring_bullets);
-
-        while (m_RingTimer <= 0.0f) {
-            const float spread = settings.m_Spread * std::sqrt(m_RingScale); // spread evenly by area
-
-            for (int i = 0; i < num_bullets; ++i) {
-                const float angle = deg2rad(
-                    m_RingAngle +
-                    360.0f * static_cast<float>(i) /
-                    static_cast<float>(num_bullets)
-                );
-
-                const tg::vec3f direction = tg::normalize(
-                    tg::vec3f(
-                        std::cos(angle) * spread,
-                        std::sin(angle) * spread,
-                        -1.0f
-                    )
-                );
-
-                m_Bullets.spawn(
-                    m_State.m_Enemy,
-                    direction * settings.m_BulletSpeed
-                ); // if the pool is full, extra bullets are quietly dropped
-            }
-
-            m_RingAngle = std::fmod(m_RingAngle + settings.m_RingTurnDeg, 360.0f);
-            m_RingScale = std::fmod(m_RingScale + k_ring_scale_step, 1.0f);
-            m_RingTimer += 1.0f / rate;
-        }
+        m_RingAngle = std::fmod(m_RingAngle + settings.m_RingTurnDeg, 360.0f);
+        m_RingScale = std::fmod(m_RingScale + k_ring_scale_step, 1.0f);
     }
 
     // shots from the ship towards the aimpoint
@@ -233,7 +249,7 @@ namespace vespera::game {
         float                 dt
     ) {
         const auto& settings = m_Settings;
-        const float rate     = std::clamp(settings.m_ShotsPerSec, 0.0f, k_max_per_sec);
+        const float rate     = cc::clamp(settings.m_ShotsPerSec, 0.0f, k_max_per_sec);
 
         m_ShotTimer -= dt;
         if (!actions.m_Fire || rate <= 0.0f) {

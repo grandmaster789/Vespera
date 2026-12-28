@@ -8,6 +8,7 @@
 #include <imgui/imgui.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
     constexpr float k_near_plane   = 0.5f;     // in meters
@@ -134,7 +135,7 @@ namespace vespera::game {
         // an octahedron
         if (state.m_RespawnTimer <= 0.0f) {
             const tg::pos3f                     center  = state.m_Enemy;
-            const float                         r       = k_enemy_radius;
+            const float                         r       = k_enemy_radius * (1.0f + 0.35f * beat_pulse(state.m_Beats));
             const cc::fixed_array<tg::pos3f, 6> corners = {
                 center + tg::vec3f( r,  0,  0),
                 center + tg::vec3f( 0,  r,  0),
@@ -219,6 +220,7 @@ namespace vespera::game {
     void draw_sandbox_panel(
         Sandbox&     sandbox,
         ChaseCamera& camera,
+        AudioPanel&  audio_panel,
         double       frame_secs,
         int          steps_this_frame
     ) {
@@ -246,15 +248,16 @@ namespace vespera::game {
         }
 
         if (ImGui::CollapsingHeader("Enemy and pattern", ImGuiTreeNodeFlags_DefaultOpen)) {
-            ImGui::SliderFloat("enemy z",           &settings.m_EnemyZ,         20.0f, 150.0f);
-            ImGui::SliderFloat("enemy weave",       &settings.m_EnemyWeave,     0.0f,    1.0f);
-            ImGui::SliderFloat("enemy health",      &settings.m_EnemyHealth,    1.0f,  200.0f);
-            ImGui::SliderFloat("respawn (s)",       &settings.m_RespawnSecs,    0.0f,   10.0f);
-            ImGui::SliderInt  ("bullets per ring",  &settings.m_BulletsPerRing, 1,        512);
-            ImGui::SliderFloat("rings per second",  &settings.m_RingsPerSec,    0.0f,   60.0f);
-            ImGui::SliderFloat("ring turn (deg)",   &settings.m_RingTurnDeg,    0.0f,   45.0f);
-            ImGui::SliderFloat("bullet speed",      &settings.m_BulletSpeed,    0.0f,   80.0f);
-            ImGui::SliderFloat("spread",            &settings.m_Spread,         0.0f,    1.0f);
+            ImGui::SliderFloat("enemy z",            &settings.m_EnemyZ,           20.0f, 150.0f);
+            ImGui::SliderFloat("enemy weave",        &settings.m_EnemyWeave,       0.0f,    1.0f);
+            ImGui::SliderFloat("enemy health",       &settings.m_EnemyHealth,      1.0f,  200.0f);
+            ImGui::SliderFloat("respawn (s)",        &settings.m_RespawnSecs,      0.0f,   10.0f);
+            ImGui::SliderInt  ("bullets per ring",   &settings.m_BulletsPerRing,   1,        512);
+            ImGui::SliderInt  ("bullets per accent", &settings.m_BulletsPerAccent, 1,        512);
+            ImGui::SliderInt  ("rings per beat",     &settings.m_RingsPerBeat,     0,          4);
+            ImGui::SliderFloat("ring turn (deg)",    &settings.m_RingTurnDeg,      0.0f,   45.0f);
+            ImGui::SliderFloat("bullet speed",       &settings.m_BulletSpeed,      0.0f,   80.0f);
+            ImGui::SliderFloat("spread",             &settings.m_Spread,           0.0f,    1.0f);
         }
 
         if (ImGui::CollapsingHeader("Aim and shots", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -273,7 +276,38 @@ namespace vespera::game {
             ImGui::SliderFloat("fov y (deg)",       &camera.m_FovY,       30.0f, 110.0f);
         }
 
+        if (ImGui::CollapsingHeader("Music", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::SliderFloat("volume",      &audio_panel.m_Volume,      0.0f,   1.0f);
+            ImGui::SliderFloat("offset (ms)", &audio_panel.m_OffsetMs, -300.0f, 300.0f);
+
+            float p = beat_pulse(state.m_Beats);
+            ImGui::ColorButton("##beat", ImVec4(p, p, p, 1), ImGuiColorEditFlags_NoTooltip, ImVec2(20, 20));
+
+            if (state.m_Beats >= 0.0) {
+                const int n = static_cast<int>(std::floor(state.m_Beats));
+                ImGui::Text("bar %d, beat %d", n / 4 + 1, n % 4 + 1);
+            }
+            else
+                ImGui::Text("bar -, beat - ");
+
+            if (audio_panel.m_DeviceClock)
+                ImGui::Text("clock: device");
+            else
+                ImGui::Text("clock: system time");
+
+            ImGui::Text("clock error: %.2f ms, underruns: %d", audio_panel.m_ClockErrorMs, audio_panel.m_Underruns);
+        }
+
         ImGui::PopItemWidth();
         ImGui::End();
+    }
+
+    float beat_pulse(double beats) {
+        if (beats < 0.0)
+            return 0.0f;
+
+        const double t = 1.0 - (beats - std::floor(beats));
+
+        return static_cast<float>(t * t * t * t);
     }
 }

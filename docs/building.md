@@ -57,6 +57,7 @@ uv run extern/shaped-core/extern/sqlite/fetch-sqlite.py
 | `clang-21` | compiler; Ubuntu 24.04's default `clang` is 18, too old | 21.1.8 from apt.llvm.org | runner's `clang-21` |
 | `cmake`, `ninja-build` | build | 3.28.3, 1.11.1 | runner's |
 | `pkgconf`, `libxcb1-dev` | the xcb window (found through pkg-config) | 1.8.1, 1.15 | archive |
+| `libasound2-dev` | ALSA, for audio output (found through pkg-config) | 1.2.11 | archive |
 | `xvfb` | a display for tests that open a window (`xvfb-run -a ctest ...`) | 21.1.12 | archive |
 | `libvulkan-dev` | Vulkan loader | 1.4.313 (LunarG repo) | archive |
 | `vulkan-headers` | Vulkan headers — **only needed with LunarG's repo**, which splits them out of `libvulkan-dev`; Ubuntu's own `libvulkan-dev` includes them | 1.4.313 (LunarG repo) | not installed (not needed) |
@@ -75,7 +76,7 @@ sudo apt install clang-21
 # LunarG's Vulkan repository (https://packages.lunarg.com), then
 sudo apt install libvulkan-dev vulkan-headers vulkan-tools vulkan-validationlayers
 
-sudo apt install ninja-build pkgconf libxcb1-dev xvfb mesa-vulkan-drivers
+sudo apt install ninja-build pkgconf libxcb1-dev libasound2-dev xvfb mesa-vulkan-drivers
 
 # uv: Astral's installer, or
 pipx install uv
@@ -111,6 +112,8 @@ tests pass on RADV and on lavapipe, with `VESPERA_REQUIRE_GPU=1`.
 | `clang` | compiler; Arch's default is new enough, so no `clang-21` override preset is needed | 23.1.5 |
 | `cmake`, `ninja` | build | 4.5.1, 1.13.2 |
 | `pkgconf`, `libxcb` | the xcb window; `libxcb` ships its headers, there is no separate `-dev` package | 3.0.11, 1.17.0 |
+| `alsa-lib` | audio output; ships its headers | — |
+| `pipewire-alsa` | only if ALSA's `default` device doesn't reach PipeWire (no sound, or `snd_pcm_open` fails) | — |
 | `vulkan-icd-loader` | Vulkan loader | 1.4.363 |
 | `vulkan-headers` | Vulkan headers; **not pulled in by the loader**, and without them configure stops with the "built without its Vulkan backend" message | 1.4.363 |
 | `vulkan-validation-layers` | what debug builds enable | 1.4.363.1 |
@@ -121,7 +124,7 @@ tests pass on RADV and on lavapipe, with `VESPERA_REQUIRE_GPU=1`.
 | `xorg-server-xvfb` | only for running tests without a display; not needed from a desktop session | — |
 
 ```
-sudo pacman -S --needed clang cmake ninja pkgconf libxcb uv \
+sudo pacman -S --needed clang cmake ninja pkgconf libxcb alsa-lib uv \
     vulkan-icd-loader vulkan-headers vulkan-validation-layers vulkan-tools vulkan-swrast
 ```
 

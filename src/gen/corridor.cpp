@@ -55,7 +55,7 @@ namespace vespera::gen {
             float t = 0.0f;
             if (ab_sq_length > 0.0f) {
                 t = tg::dot(ap, ab) / ab_sq_length;
-                t = std::clamp(t, 0.0f, 1.0f);
+                t = cc::clamp(t, 0.0f, 1.0f);
             }
 
             float distance = (ap - ab * t).length();

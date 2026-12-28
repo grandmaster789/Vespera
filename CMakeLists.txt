@@ -89,11 +89,19 @@ if(PROJECT_IS_TOP_LEVEL)
 
     if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
         # xinput.lib is XInput 1.4, which ships with Windows 8 and later.
-        target_link_libraries(vespera_engine PRIVATE xinput)
+        # ole32: COM, for WASAPI. avrt: MMCSS, the audio thread's priority.
+        target_link_libraries(vespera_engine PRIVATE xinput ole32 avrt)
+        # The WASAPI headers use __uuidof, a language extension that -Wpedantic flags.
+        set_source_files_properties(
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/windows/audio_output_windows.cpp"
+            PROPERTIES COMPILE_OPTIONS "-Wno-language-extension-token"
+        )
     elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         find_package(PkgConfig REQUIRED)
         pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb)
-        target_link_libraries(vespera_engine PRIVATE PkgConfig::XCB)
+        # alsa: audio output (libasound2-dev on Ubuntu, alsa-lib on Arch).
+        pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
+        target_link_libraries(vespera_engine PRIVATE PkgConfig::XCB PkgConfig::ALSA)
     endif()
 
     vespera_target_defaults(vespera_engine)
@@ -193,6 +201,17 @@ if(PROJECT_IS_TOP_LEVEL)
                 TIMEOUT 30
                 SKIP_RETURN_CODE 77
                 ENVIRONMENT "${VesperaGpuTestEnvironment}"
+            )
+        endif()
+
+        # Audio device test: 77 = no audio device (CI runners have none), reported as skipped.
+        # tests/lsan.supp: opening ALSA's default device through PipeWire's plugin leaks about 21 KB each time,
+        # also in a program without any Vespera code; the file suppresses only PipeWire's libraries.
+        if(name STREQUAL "platform_test_audio_output")
+            set_tests_properties(${name} PROPERTIES
+                TIMEOUT 30
+                SKIP_RETURN_CODE 77
+                ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/tests/lsan.supp:print_suppressions=0"
             )
         endif()
     endforeach()

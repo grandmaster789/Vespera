@@ -56,13 +56,32 @@ namespace {
         return std::move(sandbox_result.value());
     }
 
+    double next_beats(const Sandbox& sandbox) {
+        const double beats = sandbox.state().m_Beats;
+
+        if (beats < 0.0)
+            return 0.0;
+
+        return beats + 174.0 / 60.0 / 120.0; // 174 bpm
+    }
+
     void run(
         Sandbox&       sandbox,
         const Actions& actions,
         int            num_steps
     ) {
         for (int i = 0; i < num_steps; ++i)
-            sandbox.step(actions, k_no_ray, k_dt);
+            sandbox.step(actions, k_no_ray, next_beats(sandbox), k_dt);
+    }
+
+    int fired_at(Sandbox& sandbox, double beats) {
+        const int before = sandbox.bullets().count();
+
+        sandbox.step(Actions(), k_no_ray, beats, k_dt);
+
+        const int after  = sandbox.bullets().count();
+
+        return after - before;
     }
 }
 
@@ -162,7 +181,6 @@ int main() {
     // the bullet pattern
     {
         auto        sandbox  = make_sandbox();
-        const auto& settings = sandbox.settings();
 
         run(
             sandbox,
@@ -170,16 +188,8 @@ int main() {
             k_steps_1sec
         );
 
-        // fired from z=60 at 22 m/s
-        const int expected_bullet_count = settings.m_BulletsPerRing * static_cast<int>(settings.m_RingsPerSec);
-
-        CC_ASSERT_ALWAYS(
-            std::abs(
-                sandbox.bullets().count() -
-                expected_bullet_count
-            ) <= settings.m_BulletsPerRing,
-            "One second should fire the rings per second, within one ring"
-        );
+        // 2.9 beats: 16ths 0 to 11, with accents on 0, 4 and 8
+        CC_ASSERT_ALWAYS(sandbox.bullets().count() == 3 * 512 + 9 * 256, "One second should fire 3 accents and 9 other rings");
         CC_ASSERT_ALWAYS(sandbox.state().m_Hits == 0, "No bullet should reach the ship within a second");
     }
 
@@ -193,18 +203,19 @@ int main() {
     // an enormous ring is clamped
     {
         auto sandbox = make_sandbox();
-        sandbox.settings().m_BulletsPerRing = 100'000;
+        sandbox.settings().m_BulletsPerRing   = 100'000;
+        sandbox.settings().m_BulletsPerAccent = 100'000;
 
-        run(sandbox, Actions(), 1); // the first ring fires on the first step
-        CC_ASSERT_ALWAYS(sandbox.bullets().count() == 512, "Bullets per ring should be clamped to 512");
+        run(sandbox, Actions(), 12);
+        CC_ASSERT_ALWAYS(sandbox.bullets().count() == 2 * 512, "Both ring types should be clamped to 512");
     }
 
     // shots: the rate, then the enemy's health, death and respawn
     {
         auto sandbox = make_sandbox();
-        sandbox.settings().m_EnemyWeave  = 0.0f;   // the enemy sits straight ahead
-        sandbox.settings().m_RingsPerSec = 0.0f;   // no pattern
-        sandbox.settings().m_EnemyZ      = 200.0f; // out of reach for the first second
+        sandbox.settings().m_EnemyWeave   = 0.0f;   // the enemy sits straight ahead
+        sandbox.settings().m_RingsPerBeat = 0;      // no rings
+        sandbox.settings().m_EnemyZ       = 200.0f; // out of reach for the first second
 
         Actions fire;
         fire.m_Fire = true; // aim none: straight ahead
@@ -227,7 +238,7 @@ int main() {
             sandbox.state().m_RespawnTimer <= 0.0f &&
             num_steps < 10 * k_steps_1sec
         ) {
-            sandbox.step(fire, k_no_ray, k_dt);
+            run(sandbox, fire, 1);
             ++num_steps;
         }
 
@@ -244,6 +255,103 @@ int main() {
         run(sandbox, Actions(), 4);
         CC_ASSERT_ALWAYS(sandbox.state().m_RespawnTimer <= 0.0f,                            "The enemy should come back after its respawn time");
         CC_ASSERT_ALWAYS(sandbox.state().m_EnemyHealth == sandbox.settings().m_EnemyHealth, "The enemy should come back at full health");
+    }
+
+    // One bar
+    {
+        auto sandbox   = make_sandbox();
+        int  num_rings = 0;
+        int  num_fired = 0;
+
+        for (int i = 0; i < 4 * 32; ++i) {
+            const int fired = fired_at(sandbox, i / 32.0);
+
+            num_rings += fired > 0 ? 1 : 0;
+            num_fired += fired;
+        }
+
+        CC_ASSERT_ALWAYS(num_rings == 16,                 "A bar should have 16 rings");
+        CC_ASSERT_ALWAYS(num_fired == 4 * 512 + 12 * 256, "Every fourth ring should be an accent");
+    }
+
+    // Small step back, stall, large step back
+    {
+        auto sandbox = make_sandbox();
+
+        CC_ASSERT_ALWAYS(fired_at(sandbox, 1.0)  == 512, "Beat 1 should fire an accent");
+        CC_ASSERT_ALWAYS(fired_at(sandbox, 0.99) == 0,   "A small step back should not fire");
+        CC_ASSERT_ALWAYS(fired_at(sandbox, 1.0)  == 0,   "The same beat should not fire twice");
+        CC_ASSERT_ALWAYS(fired_at(sandbox, 1.01) == 0,   "The same beat should not fire twice");
+    }
+    {
+        auto sandbox = make_sandbox();
+
+        CC_ASSERT_ALWAYS(fired_at(sandbox, 0.0) == 512, "Beat 0 should fire an accent");
+        CC_ASSERT_ALWAYS(fired_at(sandbox, 5.0) == 512, "A stall should fire one ring, not all that were missed");
+        CC_ASSERT_ALWAYS(fired_at(sandbox, 5.3) == 256, "Firing should continue after a stall");
+    }
+    {
+        auto sandbox = make_sandbox();
+
+        for (int i = -50; i < 0; ++i)
+            CC_ASSERT_ALWAYS(fired_at(sandbox, i / 100.0) == 0, "Nothing should fire before beat 0");
+    }
+    {
+        auto sandbox = make_sandbox();
+
+        CC_ASSERT_ALWAYS(fired_at(sandbox, 10.0) == 512, "Beat 10 should fire an accent");
+        CC_ASSERT_ALWAYS(fired_at(sandbox, 5.0)  == 0,   "A large step back should not fire");
+        CC_ASSERT_ALWAYS(fired_at(sandbox, 5.3)  == 256, "Firing should continue from the new position");
+    }
+
+    // Enemy dies and returns
+    {
+        auto sandbox = make_sandbox();
+        sandbox.settings().m_EnemyWeave  = 0.0f; // straight ahead, so the shots hit
+        sandbox.settings().m_BulletSpeed = 0.0f;
+        sandbox.settings().m_EnemyHealth = 1.0f;
+        sandbox.settings().m_RespawnSecs = 0.5f;
+
+        Actions fire;
+        fire.m_Fire = true;
+
+        bool was_gone = false;
+        bool returned = false;
+
+        for (int i = 0; i < 10 * k_steps_1sec && !returned; ++i) {
+            const double previous = sandbox.state().m_Beats;
+            const int    before   = sandbox.bullets().count();
+
+            run(sandbox, was_gone ? Actions() : fire, 1);
+
+            const bool fired = sandbox.bullets().count() > before;
+
+            // the enemy dies after this step's rings, so look one step later
+            if (was_gone && sandbox.state().m_RespawnTimer > 0.0f)
+                CC_ASSERT_ALWAYS(!fired, "No ring should fire while the enemy is gone");
+
+            if (was_gone && fired) {
+                CC_ASSERT_ALWAYS(std::floor(sandbox.state().m_Beats * 4.0) > std::floor(previous * 4.0), "The first ring back should be on the grid");
+                returned = true;
+            }
+
+            was_gone = was_gone || sandbox.state().m_RespawnTimer > 0.0f;
+        }
+
+        CC_ASSERT_ALWAYS(returned, "The enemy should die, return and fire again");
+    }
+
+    // 10k live bullets
+    {
+        auto sandbox = make_sandbox();
+        run(sandbox, Actions(), 10 * k_steps_1sec);
+
+        for (int i = 0; i < 10 * k_steps_1sec; ++i) {
+            run(sandbox, Actions(), 1);
+            CC_ASSERT_ALWAYS(sandbox.bullets().count() >= 10'000, "The defaults should keep 10000 bullets alive");
+        }
+
+        CC_ASSERT_ALWAYS(sandbox.bullets().dropped() == 0, "The pool should have room for all of them");
     }
 
     return 0;

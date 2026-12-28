@@ -5,3 +5,7 @@
 # memory that no longer exists: every driver frame in the report is "<unknown module>".
 # Nothing in Vespera or sg is on the allocating path; keep this to vkCreateInstance so a real leak elsewhere still fails.
 leak:vkCreateInstance
+
+# opening ALSA's default device through PipeWire's plugin leaks about 21 KB per open, also in a C program without Vespera code
+leak:libasound_module_pcm_pipewire.so
+leak:libpipewire-0.3.so
