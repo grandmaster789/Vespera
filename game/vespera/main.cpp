@@ -12,6 +12,7 @@
 #include "vespera/sandbox.h"
 #include "vespera/sandbox_view.h"
 #include "ui/imgui_platform.h"
+#include "audio/music_clock.h"
 
 #include <clean-core/record/log.hh>
 #include <clean-core/record/domain.hh>
@@ -149,6 +150,9 @@ int main(int argc, char* argv[]) {
     using vespera::game::Sandbox;
     using vespera::game::SandboxView;
     using vespera::game::ChaseCamera;
+    using vespera::audio::MusicClock;
+    using vespera::audio::Tempo;
+    using vespera::audio::step_end_secs;
 
     Engine engine;
 
@@ -243,6 +247,7 @@ int main(int argc, char* argv[]) {
     ChaseCamera  camera;
 
     double previous = cc::current_time_steady_secs();
+    const MusicClock music_clock(Tempo(), previous);
 
     while (!window.close_requested()) {
         double now = cc::current_time_steady_secs();
@@ -267,7 +272,20 @@ int main(int argc, char* argv[]) {
             const auto actions = mapper.map(input, capture);
             const auto ray     = view.cursor_ray_in_play_field(actions.m_AimCursor, window.client_size());
 
-            sandbox.step(actions, ray, k_sim_step_secs);
+            const double step_end = step_end_secs(
+                now,
+                stepper.alpha(),
+                i,
+                num_steps,
+                k_sim_step_secs
+            );
+
+            sandbox.step(
+                actions,
+                ray,
+                music_clock.beats_at(step_end),
+                k_sim_step_secs
+            );
 
             input.end_step();
 

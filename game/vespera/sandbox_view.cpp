@@ -246,15 +246,16 @@ namespace vespera::game {
         }
 
         if (ImGui::CollapsingHeader("Enemy and pattern", ImGuiTreeNodeFlags_DefaultOpen)) {
-            ImGui::SliderFloat("enemy z",           &settings.m_EnemyZ,         20.0f, 150.0f);
-            ImGui::SliderFloat("enemy weave",       &settings.m_EnemyWeave,     0.0f,    1.0f);
-            ImGui::SliderFloat("enemy health",      &settings.m_EnemyHealth,    1.0f,  200.0f);
-            ImGui::SliderFloat("respawn (s)",       &settings.m_RespawnSecs,    0.0f,   10.0f);
-            ImGui::SliderInt  ("bullets per ring",  &settings.m_BulletsPerRing, 1,        512);
-            ImGui::SliderFloat("rings per second",  &settings.m_RingsPerSec,    0.0f,   60.0f);
-            ImGui::SliderFloat("ring turn (deg)",   &settings.m_RingTurnDeg,    0.0f,   45.0f);
-            ImGui::SliderFloat("bullet speed",      &settings.m_BulletSpeed,    0.0f,   80.0f);
-            ImGui::SliderFloat("spread",            &settings.m_Spread,         0.0f,    1.0f);
+            ImGui::SliderFloat("enemy z",            &settings.m_EnemyZ,           20.0f, 150.0f);
+            ImGui::SliderFloat("enemy weave",        &settings.m_EnemyWeave,       0.0f,    1.0f);
+            ImGui::SliderFloat("enemy health",       &settings.m_EnemyHealth,      1.0f,  200.0f);
+            ImGui::SliderFloat("respawn (s)",        &settings.m_RespawnSecs,      0.0f,   10.0f);
+            ImGui::SliderInt  ("bullets per ring",   &settings.m_BulletsPerRing,   1,        512);
+            ImGui::SliderInt  ("bullets per accent", &settings.m_BulletsPerAccent, 1,        512);
+            ImGui::SliderInt  ("rings per beat",     &settings.m_RingsPerBeat,     0,          4);
+            ImGui::SliderFloat("ring turn (deg)",    &settings.m_RingTurnDeg,      0.0f,   45.0f);
+            ImGui::SliderFloat("bullet speed",       &settings.m_BulletSpeed,      0.0f,   80.0f);
+            ImGui::SliderFloat("spread",             &settings.m_Spread,           0.0f,    1.0f);
         }
 
         if (ImGui::CollapsingHeader("Aim and shots", ImGuiTreeNodeFlags_DefaultOpen)) {
