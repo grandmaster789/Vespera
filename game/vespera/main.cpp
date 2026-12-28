@@ -375,6 +375,7 @@ int main(int argc, char* argv[]) {
             vespera::game::draw_sandbox_panel(
                 sandbox,
                 camera,
+                audio_panel,
                 now - previous,
                 num_steps
             );

@@ -14,6 +14,7 @@ namespace {
     using vespera::game::Sandbox;
     using vespera::game::SandboxView;
     using vespera::input::Actions;
+    using vespera::game::beat_pulse;
 
     constexpr float k_dt = 1.0f / 120.0f;
 
@@ -96,6 +97,33 @@ int main() {
 
         CC_ASSERT_ALWAYS(is_finite(packet.m_View.m_ViewProjection), "A zero-size window should still give a finite view-projection");
         CC_ASSERT_ALWAYS(is_finite(view.cursor_ray_in_play_field(tg::pos2i(0, 0), size)), "A zero-size window should still give a finite cursor ray");
+    }
+
+    // beat -> pulse conversion
+    {
+        float pulse_1        = beat_pulse(0.0);
+        float pulse_8        = beat_pulse(8.0);
+        float pulse_8a       = beat_pulse(8.25);
+        float pulse_8b       = beat_pulse(8.5);
+        float pulse_neg_half = beat_pulse(-0.5);
+
+        CC_ASSERT_ALWAYS(pulse_1 == 1.0f, "The first pulse starts at 0.0");
+        CC_ASSERT_ALWAYS(pulse_8 == 1.0f, "Whole beats result in a new pulse");
+        CC_ASSERT_ALWAYS(
+            pulse_8  > pulse_8a &&
+            pulse_8a > pulse_8b,
+            "Pulses fade between beats"
+        );
+        CC_ASSERT_ALWAYS(pulse_neg_half == 0.0f, "Negative numbers result in no beat");
+
+        auto is_valid = [](float val) {
+            return
+                val >= 0.0f &&
+                val <= 1.0f;
+        };
+
+        for (double beat = -2.0; beat <= 10.0; beat += 1.0 / 64.0)
+            CC_ASSERT_ALWAYS(is_valid(beat_pulse(beat)), "Pulse values should be between 0.0 and 1.0");
     }
 
     return 0;

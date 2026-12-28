@@ -63,7 +63,7 @@ namespace vespera::game {
     // what the panel shows and edits; main applies the edits to the mixer and the clock
     struct AudioPanel {
         float  m_Volume       = 0.5f;
-        float  m_OffsetMs     = 0.0f; // -300 to 300
+        float  m_OffsetMs     = 0.0f;  // -300 to 300
         bool   m_DeviceClock  = false; // false: running on system time
         double m_ClockErrorMs = 0.0;
         int    m_Underruns    = 0;
@@ -72,9 +72,13 @@ namespace vespera::game {
     void draw_sandbox_panel(
         Sandbox&     sandbox,
         ChaseCamera& camera,
+        AudioPanel&  audio_panel,
         double       frame_secs,
         int          steps_this_frame
     );
+
+    // 1 on the beat, falling to 0 before the next (0 before the first beat)
+    [[nodiscard]] float beat_pulse(double beats);
 }
 
 #endif
