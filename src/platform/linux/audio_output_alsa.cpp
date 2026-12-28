@@ -34,9 +34,6 @@ namespace vespera::platform {
                     if (m_Opened) (void)snd_pcm_drop(m_Pcm);
                     (void)snd_pcm_close(m_Pcm);
                 }
-                // ALSA keeps parsed config in a global cache that LeakSanitizer can report: free it on
-                // both the close path and the failed-open path (CI's ASan lane has no audio device)
-                snd_config_update_free_global();
             }
         };
     }
