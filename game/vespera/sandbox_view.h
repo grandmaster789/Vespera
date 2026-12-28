@@ -60,6 +60,15 @@ namespace vespera::game {
         render::RenderPacket               m_Packet;
     };
 
+    // what the panel shows and edits; main applies the edits to the mixer and the clock
+    struct AudioPanel {
+        float  m_Volume       = 0.5f;
+        float  m_OffsetMs     = 0.0f; // -300 to 300
+        bool   m_DeviceClock  = false; // false: running on system time
+        double m_ClockErrorMs = 0.0;
+        int    m_Underruns    = 0;
+    };
+
     void draw_sandbox_panel(
         Sandbox&     sandbox,
         ChaseCamera& camera,
