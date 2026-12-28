@@ -89,7 +89,13 @@ if(PROJECT_IS_TOP_LEVEL)
 
     if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
         # xinput.lib is XInput 1.4, which ships with Windows 8 and later.
-        target_link_libraries(vespera_engine PRIVATE xinput)
+        # ole32: COM, for WASAPI. avrt: MMCSS, the audio thread's priority.
+        target_link_libraries(vespera_engine PRIVATE xinput ole32 avrt)
+        # The WASAPI headers use __uuidof, a language extension that -Wpedantic flags.
+        set_source_files_properties(
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/windows/audio_output_windows.cpp"
+            PROPERTIES COMPILE_OPTIONS "-Wno-language-extension-token"
+        )
     elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         find_package(PkgConfig REQUIRED)
         pkg_check_modules(XCB REQUIRED IMPORTED_TARGET xcb)
@@ -179,6 +185,11 @@ if(PROJECT_IS_TOP_LEVEL)
         string(REGEX REPLACE "\\.cpp$" "" name ${name})
         string(REPLACE "/" "_" name ${name})
 
+        # Windows-only until the ALSA backend lands (M4 Task 6).
+        if(name STREQUAL "platform_test_audio_output" AND NOT CMAKE_SYSTEM_NAME STREQUAL "Windows")
+            continue()
+        endif()
+
         add_executable(${name} ${source})
         target_link_libraries(${name} PRIVATE vespera_engine)
         if(name MATCHES "^game_")
@@ -193,6 +204,14 @@ if(PROJECT_IS_TOP_LEVEL)
                 TIMEOUT 30
                 SKIP_RETURN_CODE 77
                 ENVIRONMENT "${VesperaGpuTestEnvironment}"
+            )
+        endif()
+
+        # Audio device test: 77 = no audio device (CI runners have none), reported as skipped.
+        if(name STREQUAL "platform_test_audio_output")
+            set_tests_properties(${name} PROPERTIES
+                TIMEOUT 30
+                SKIP_RETURN_CODE 77
             )
         endif()
     endforeach()
