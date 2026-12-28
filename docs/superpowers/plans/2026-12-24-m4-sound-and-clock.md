@@ -254,7 +254,7 @@
 ### Task 5: Audio output on Windows
 
 **Files:**
-- Create: `src/platform/audio_output.h`, `src/platform/windows/audio_output_wasapi.cpp`
+- Create: `src/platform/audio_output.h`, `src/platform/windows/audio_output_windows.cpp`
 - Test: `tests/platform/test_audio_output.cpp`
 - Modify (assistant): `CMakeLists.txt`
 
@@ -303,7 +303,7 @@
   - in normal running the padding never fell below 576. **Padding 0 after the first buffer is an underrun.** Count it once per gap.
   - `platform_windows.h` followed by `mmdeviceapi.h`, `audioclient.h` and `avrt.h` compiles, despite its `NO...` macros
 
-- [ ] **Step 1 (assistant):** compile `audio_output_wasapi.cpp` with `-Wno-language-extension-token` (`__uuidof` is an extension, and `-Wpedantic` flags it); link `ole32` and `avrt`; give `platform_test_audio_output` a 30 s timeout and skip code 77.
+- [ ] **Step 1 (assistant):** compile `audio_output_windows.cpp` with `-Wno-language-extension-token` (`__uuidof` is an extension, and `-Wpedantic` flags it); link `ole32` and `avrt`; give `platform_test_audio_output` a 30 s timeout and skip code 77.
 - [ ] **Step 2: Implement** the WASAPI backend.
 - [ ] **Step 3: Write the test** `tests/platform/test_audio_output.cpp`. `render` writes zeros and counts frames in an atomic.
   - `start` fails: log the error, return 77
