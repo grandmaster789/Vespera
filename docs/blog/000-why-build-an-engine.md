@@ -80,7 +80,7 @@ With that we make a roadmap. It has been refined since; the [current version](..
     - Perform collision detection against the ship's hitbox
     - Player shots are tested only against enemies
     - Bullet processing should have a timing budget of around 1 ms
-- M4 Sound and clock
+- M4 Sound and clock ([post](004-sound-and-clock.md))
   - Set up audio output: WASAPI on Windows, ALSA on Linux
   - Create an audio thread and mixer
   - Create a sampler playing one drum loop
